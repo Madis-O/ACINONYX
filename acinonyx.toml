@@ -47,6 +47,9 @@ mass_kg     = 36.0         # total, incl. battery. sim sums parts, this is the c
 length_m    = 0.80
 width_m     = 0.44
 torso_inertia_kgm2 = 0.10  # BP2 Table S3 I0, placeholder until the real body exists
+height_m    = 0.12         # [M] torso box height for the sim, placeholder
+hip_x_m     = 0.35         # hip offset from body centre, BP2 L0
+hip_y_m     = 0.12         # [M] hip offset sideways, inside the 0.44 width
 
 [leg]
 thigh_m     = 0.35
@@ -70,7 +73,12 @@ v_nominal   = 48.0
 v_min       = 15.0
 v_max       = 60.0
 mass_kg     = 1.42
-rotor_inertia_kgm2 = 0.0   # TODO from datasheet/STEP. armature = ratio^2 * this
+rotor_inertia_kgm2 = 2e-4  # [M] ESTIMATE, robstride.com doesn't publish it (checked 2026-12-18). Mini Cheetah ~6e-5 scaled up to the 120 mm frame, could be 1e-4..5e-4. armature = ratio^2 * this
+kt_nm_arms  = 2.1          # [V] robstride.com, torque constant
+r_line_ohm  = 0.16         # [V] robstride.com, line resistance
+i_peak_apk  = 90.0         # [V] robstride.com, peak phase current
+bolt_flange = "35.86 x 9 x 9 mm (M5)"     # [V] robstride.com as written, pattern meaning not clear yet, read the STEP before CAD
+bolt_mount  = "106 x 10 x 6 mm (M4)"      # [V] same
 
 [bus]
 v_oc        = 60.0         # battery open-circuit, V (sweep 48, 60, 80)
@@ -85,5 +93,5 @@ foot_r_m    = 0.02         # minimal sphere, per HOUND foot study
 physics_dt  = 0.001        # Mac: 1 ms physics
 substeps    = 2            # Mac: actuator updates every 2 ms
 policy_hz   = 50           # Mac. test 100 Hz if it chokes
-kp          = 80.0         # Mac trained soft, KP 80 / KD 2. torque scale is ~3x Mac so retune
-kd          = 2.0
+kp          = 240.0        # 3x Mac's trained 80, torque scale is ~3x. 80 sagged 11 cm in the stand check, 240 holds 0.536 m
+kd          = 6.0          # 3x Mac's 2

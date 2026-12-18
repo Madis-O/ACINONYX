@@ -17,14 +17,36 @@ def u(a):
     return ca.vertcat(ca.sin(a), -ca.cos(a))
 
 
-def load_cfg():
+ROBOTS = ("bp2", "acx")
+
+
+def load_cfg(robot="bp2"):
+    """bp2 = the calibration copy as is. acx = same calibrated 2D body, our leg + RS04 + real back-EMF trapezoid at our bus"""
     if not CFG.exists():
         raise SystemExit(f"no config at {CFG}")
-    return tomllib.loads(CFG.read_text())["bp2_sag"]
+    c = tomllib.loads(CFG.read_text())
+    p = dict(c["bp2_sag"])
+    if robot == "bp2":
+        return p
+    if robot != "acx":
+        raise SystemExit(f"robot must be one of {ROBOTS}, got {robot!r}")
+    leg, a, bus = c["leg"], c["actuator"], c["bus"]
+    # [M] torso + link inertias stay BP2's: our [body] numbers are BP2 placeholders and the 2D mass split only exists for BP2
+    p.update(L1=leg["thigh_m"], L2=leg["shank_m"], L3=leg["toe_m"], Ls0=leg["spring_rest_m"],
+             m1=leg["thigh_mass_kg"], m2=leg["shank_mass_kg"], m3=leg["toe_mass_kg"],
+             kp=leg["spring_k_nm"], kd=leg["spring_c_nsm"], mu=c["contact"]["mu"],
+             r1=a["ratio"], r2=a["ratio"], tau_max=a["tau_peak"],
+             w_max=a["w_noload_48"] * bus["v_oc"] / a["v_nominal"],   # no-load scales with bus V [M]
+             torque_curve="trapezoid")
+    if a["rotor_inertia_kgm2"] > 0:
+        p["Im"] = a["rotor_inertia_kgm2"]
+    else:
+        print(f"[acx] RS04 rotor inertia not in the config yet, using the BP2 guess Im = {p['Im']} [M]")
+    return p
 
 
-def build(p=None):
-    p = p or load_cfg()
+def build(p=None, robot="bp2"):
+    p = p or load_cfg(robot)
     q, qd = ca.SX.sym("q", 9), ca.SX.sym("qd", 9)
     x, y, th = q[0], q[1], q[2]
     e = ca.vertcat(ca.cos(th), ca.sin(th))   # body axis, forward
@@ -38,7 +60,7 @@ def build(p=None):
         a1 = th + q[ih]
         knee = hip + p["L1"] * u(a1)
         a2 = a1 + q[ik]
-        toe0 = knee + (p["L2"] - q[isl]) * u(a2)   # slide = spring compression, toe moves up the shank
+        toe0 = knee + (p["L2"] + p["Ls0"] - q[isl]) * u(a2)   # slide = spring compression, toe moves up the shank
         bodies += [(p["m1"], p["I1"], hip + p["l1"] * u(a1), a1),
                    (p["m2"], p["I2"], knee + p["l2"] * u(a2), a2),
                    (p["m3"], p["I3"], toe0 + p["l3"] * u(a2), a2)]

@@ -26,6 +26,7 @@ L0 = 0.35                  # torso origin -> hip, hind leg uses -L0 (Fig S1)
 L1 = 0.35
 L2 = 0.10
 L3 = 0.05
+Ls0 = 0.20                 # [M] spring section rest length. not in Table S3, read off Fig S2A: torso runs at ~0.62 m, Table lengths only give 0.5 m of leg
 l0 = 0.0                   # [M] paper says -0.10 but one torso can't flip it per leg like Fig S1 does, COM at origin for now
 l1 = 0.024                 # COM distance from the link's top joint, paper signs dropped [M]
 l2 = 0.05
@@ -37,7 +38,9 @@ kd = 10.0
 Im = 1e-4                  # [M] rotor inertia guess, not in the paper. armature = r^2 * Im
 mu = 0.9                   # [M] not in the paper, same as [contact]
 tau_max = 120.0            # joint peak, Table S1
-w_max = 21.4               # joint no-load, Table S1
+w_max = 21.4               # joint max speed, Table S1. a cap, not where torque hits zero (Fig S2 grey lines)
+torque_curve = "flat"      # BP2 copy: flat limit like their Fig S2. "trapezoid" = real back-EMF curve, Acinonyx uses that
+tau_flat = 110.0           # [M] read off Fig S2 H/I grey dashed lines
 
 [body]
 mass_kg     = 36.0         # total, incl. battery. sim sums parts, this is the check
@@ -52,6 +55,7 @@ toe_m       = 0.05
 thigh_mass_kg = 2.2        # placeholder, Hephaestus replaces from STL via to_sim style script
 shank_mass_kg = 0.1
 toe_mass_kg   = 0.5
+spring_rest_m = 0.20       # [M] spring section rest length, BP2 Fig S2A. leg = thigh + shank + this + toe = 0.70
 spring_k_nm   = 6000.0     # BP2 parallel spring, scale with leg length
 spring_c_nsm  = 10.0
 

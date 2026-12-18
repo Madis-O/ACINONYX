@@ -1,5 +1,5 @@
 #colloc.py  Periodic BP2 gait by direct collocation, copy mode + speed mode
-# 4 segments (hind pair down, flight, fore pair down, flight), impact map at touchdown, BP2 eq S1/S2/11. usage: python model/colloc.py [v m/s, default 10] | python model/colloc.py sweep [start] [step]
+# 4 segments (hind pair down, flight, fore pair down, flight), impact map at touchdown, BP2 eq S1/S2/11. usage: python model/colloc.py <bp2|acx> [v] | <bp2|acx> sweep [start] [step] [stop]
 import sys
 from pathlib import Path
 import casadi as ca
@@ -9,13 +9,24 @@ import sagittal
 N = 20                      # nodes per segment
 # (fore down?, hind down?) per segment. legs are the two diagonal pairs, cycle starts at right hind touchdown (paper)
 CONTACT = [(0, 1), (0, 0), (1, 0), (0, 0)]
-T_GUESS = [0.06, 0.08, 0.06, 0.08]   # s, stance / flight. ~3.6 Hz stride, cheetah goes up to 4 (Hudson 2012)
-Y0 = 0.40                   # torso height guess, legs are 0.5 m. 0.45 started the leg at full reach and ipopt got stuck there
+Y0 = 0.60                   # torso height guess. BP2 runs at ~0.62 (Fig S2A), leg is 0.7 with the spring rest length. don't start at full reach, ipopt sticks there
 OUT = Path(__file__).resolve().parents[1] / "out"
+ROBOT = "bp2"               # set from the command line: bp2 = calibration copy, acx = ours
 
-# [M] joint ranges, paper doesn't give them. knee behind like Mac, spring travel 4 cm
-Q_LO = [-ca.inf, 0.25, -0.5, -1.8, -2.6, 0.0, -1.8, -2.6, 0.0]
-Q_HI = [ca.inf, 0.8, 0.5, 1.8, -0.05, 0.04, 1.8, -0.05, 0.04]
+# [M] joint ranges, paper doesn't give them. knee behind like Mac.
+# spring slide -5..+10 cm: a bound here is a wall with no wall force in the EOM, so it must never bind. 0..4 cm made it infeasible
+Q_LO = [-ca.inf, 0.25, -0.5, -1.8, -2.6, -0.05, -1.8, -2.6, -0.05]
+Q_HI = [ca.inf, 0.9, 0.5, 1.8, -0.05, 0.10, 1.8, -0.05, 0.10]
+
+
+def limit(p):
+    """(torque cap, use the back-EMF slope?) from the config. fail loud on a typo"""
+    curve = p.get("torque_curve", "trapezoid")
+    if curve == "flat":
+        return p["tau_flat"], False
+    if curve == "trapezoid":
+        return p["tau_max"], True
+    raise SystemExit(f"torque_curve must be flat or trapezoid, got {curve!r}")
 
 
 def ik(dx, dy, a, b):
@@ -27,11 +38,11 @@ def ik(dx, dy, a, b):
 
 def guess(v, p, mass):
     """torso slides at v. stance foot sits still under the hip's mid-stance spot, swing foot arcs to the next one. IK for the angles"""
-    st, fl = min(0.12, 0.3 / v), 0.08            # stance ~0.3 m of ground, [M]
+    st, fl = min(0.12, 0.7 / v), 0.07            # BP2 Fig S2 at 10 m/s: stance ~0.07 s, flight ~0.07 s, stride 0.28 s
     Tg = [st, fl, st, fl]
     T = sum(Tg)
     t0 = np.concatenate([[0], np.cumsum(Tg)])
-    a, b = p["L1"], p["L2"] + p["L3"]
+    a, b = p["L1"], p["L2"] + p["Ls0"] + p["L3"]
     Qs, QDs, Fs = [], [], []
     for s in range(4):
         t = t0[s] + np.linspace(0, Tg[s], N + 1)
@@ -60,9 +71,10 @@ def guess(v, p, mass):
 
 
 def solve(v, ws=None, verbose=True):
-    mdl = sagittal.build()
+    mdl = sagittal.build(robot=ROBOT)
     p, B = mdl["p"], mdl["B"]
     Fbar = mdl["mass"] * sagittal.G0
+    cap, trap = limit(p)
     opti = ca.Opti()
     Ts = opti.variable(4)
     Q = [opti.variable(9, N + 1) for _ in range(4)]
@@ -99,12 +111,13 @@ def solve(v, ws=None, verbose=True):
                     opti.subject_to(opti.bounded(-p["mu"] * fy, fx, p["mu"] * fy))
                 else:
                     opti.subject_to(f[2 * leg:2 * leg + 2, k] == 0)
-            # torque-speed trapezoid, same shape as Mac's clip
+            # torque limit. flat = BP2's own Fig S2 lines (copy mode), trapezoid = back-EMF like Mac's clip
+            # split in linear bounds, fmin/fmax kinks made ipopt choke
             w = qd[sagittal.ACT, k]
-            # split in 4 linear bounds, fmin/fmax kinks made ipopt choke
-            opti.subject_to(opti.bounded(-p["tau_max"], tau[:, k], p["tau_max"]))
-            opti.subject_to(tau[:, k] <= p["tau_max"] * (1 - w / p["w_max"]))
-            opti.subject_to(tau[:, k] >= p["tau_max"] * (-1 - w / p["w_max"]))
+            opti.subject_to(opti.bounded(-cap, tau[:, k], cap))
+            if trap:
+                opti.subject_to(tau[:, k] <= p["tau_max"] * (1 - w / p["w_max"]))
+                opti.subject_to(tau[:, k] >= p["tau_max"] * (-1 - w / p["w_max"]))
             # eq 11, all weights 1 (paper doesn't publish them). joint side = motor side, the r's cancel
             cost += ca.sumsqr(w * tau[:, k] / (p["w_max"] * p["tau_max"]))
             cost += ca.sumsqr(tau[:, k] / p["tau_max"]) + ca.sumsqr(f[:, k] / Fbar)
@@ -164,16 +177,17 @@ def solve(v, ws=None, verbose=True):
 
 def report(r):
     """acceptance numbers: torque vs trapezoid, hip own inertia term, coupling sign, C_y vs gravity"""
-    mdl = sagittal.build()
+    mdl = sagittal.build(robot=ROBOT)
     p = mdl["p"]
     T = float(np.sum(r["T"]))
     print(f"\nv {r['v']:.2f} m/s, full cycle T {T:.3f} s ({1 / T:.2f} Hz), segments {np.round(r['T'], 3)}")
     tau = np.hstack(r["TAU"])
     w = np.hstack([qd[sagittal.ACT, :-1] for qd in r["QD"]])
-    hi = np.minimum(p["tau_max"], p["tau_max"] * (1 - w / p["w_max"]))
+    cap, trap = limit(p)
+    hi = np.minimum(cap, p["tau_max"] * (1 - w / p["w_max"])) if trap else np.full_like(w, cap)
     for i, n in enumerate(["hip_F", "knee_F", "hip_H", "knee_H"]):
         print(f"  {n:7s} peak |tau| {np.abs(tau[i]).max():6.1f} Nm, peak |w| {np.abs(w[i]).max():5.1f} rad/s, "
-              f"at limit {100 * np.mean(np.isclose(tau[i], hi[i], atol=1.0) | (tau[i] < -p['tau_max'] + 1)):4.0f}% of nodes")
+              f"at limit {100 * np.mean(np.isclose(tau[i], hi[i], atol=1.0) | (tau[i] < -cap + 1)):4.0f}% of nodes")
 
     # decomposition at both hips: M_ii qdd_i (own) vs sum_j M_ij qdd_j (coupling)
     rows, ts = [], []
@@ -200,12 +214,18 @@ def report(r):
 
 
 def main():
+    global ROBOT
     OUT.mkdir(exist_ok=True)
-    if len(sys.argv) > 1 and sys.argv[1] == "sweep":
-        v = float(sys.argv[2]) if len(sys.argv) > 2 else 10.0
-        step = float(sys.argv[3]) if len(sys.argv) > 3 else 0.5
+    args = sys.argv[1:]
+    if not args or args[0] not in sagittal.ROBOTS:
+        raise SystemExit(f"usage: colloc.py <{'|'.join(sagittal.ROBOTS)}> [v] | <robot> sweep [start] [step] [stop]")
+    ROBOT, args = args[0], args[1:]
+    if args and args[0] == "sweep":
+        v = float(args[1]) if len(args) > 1 else 4.0
+        step = float(args[2]) if len(args) > 2 else 1.0
+        stop = float(args[3]) if len(args) > 3 else 99.0
         ws, best = None, None
-        while True:
+        while v <= stop + 1e-9:
             r, err = solve(v, ws, verbose=False)
             if r is None:
                 why = err.split("return_status is")[-1].strip() if "return_status" in err else err.splitlines()[-1][:80]
@@ -216,14 +236,14 @@ def main():
         if best is None:
             raise SystemExit("not even the start speed solves")
         report(best)
-        np.save(OUT / "colloc_top.npy", best, allow_pickle=True)
+        np.save(OUT / f"colloc_{ROBOT}_top.npy", best, allow_pickle=True)
         return
-    v = float(sys.argv[1]) if len(sys.argv) > 1 else 10.0
+    v = float(args[0]) if args else 10.0
     r, err = solve(v)
     if r is None:
         raise SystemExit(f"no solution at {v} m/s: {err}")
     report(r)
-    np.save(OUT / f"colloc_{v:.1f}.npy", r, allow_pickle=True)
+    np.save(OUT / f"colloc_{ROBOT}_{v:.1f}.npy", r, allow_pickle=True)
 
 
 if __name__ == "__main__":

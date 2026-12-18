@@ -13,6 +13,32 @@ mass_kg     = 36.0
 tau_nm      = 120.0        # Table S1
 w_rads      = 21.4         # Table S1
 
+[bp2_sag]                  # BP2 sagittal model, Table S3 [V]. torso + 1 fore + 1 hind leg, legs are equivalent diagonal pairs
+m0 = 6.15                  # torso, kg
+m1 = 2.2                   # thigh
+m2 = 0.1                   # shank
+m3 = 0.5                   # toe
+I0 = 0.10                  # kg m^2
+I1 = 0.014
+I2 = 2e-5
+I3 = 1e-5
+L0 = 0.35                  # torso origin -> hip, hind leg uses -L0 (Fig S1)
+L1 = 0.35
+L2 = 0.10
+L3 = 0.05
+l0 = 0.0                   # [M] paper says -0.10 but one torso can't flip it per leg like Fig S1 does, COM at origin for now
+l1 = 0.024                 # COM distance from the link's top joint, paper signs dropped [M]
+l2 = 0.05
+l3 = 0.02
+r1 = 8.5                   # hip gear
+r2 = 8.5                   # knee gear
+kp = 6000.0                # shank slide spring, 2 x 3000 N/m
+kd = 10.0
+Im = 1e-4                  # [M] rotor inertia guess, not in the paper. armature = r^2 * Im
+mu = 0.9                   # [M] not in the paper, same as [contact]
+tau_max = 120.0            # joint peak, Table S1
+w_max = 21.4               # joint no-load, Table S1
+
 [body]
 mass_kg     = 36.0         # total, incl. battery. sim sums parts, this is the check
 length_m    = 0.80

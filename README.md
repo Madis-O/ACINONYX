@@ -18,7 +18,6 @@ Rigid torso for v1, spine comes later once the basics work.
 
 ## Layout
 
-- `ACINONYX.md`: the bible. Benchmarks, sources, the build ladder.
 - `model/`, `sim/`, `specs/`: coming as the ladder gets worked.
 - `out/`: STLs and logs, gitignored.
 

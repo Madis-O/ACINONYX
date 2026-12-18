@@ -63,26 +63,27 @@ spring_k_nm   = 6000.0     # BP2 parallel spring, scale with leg length
 spring_c_nsm  = 10.0
 
 [actuator]                 # hip/knee only. no ab/ad, sprinter doesn't turn
-name        = "RS04"
+# custom: frameless motor + low-ratio planetary, like BP2. output torque/speed get derived in sim/motor.py derive()
+# old pick was RS04 (120 Nm, 20.9 rad/s at 48 V, 1.42 kg, 15-60 V), dropped 2026-12-19: 784 W per joint and stuck at 60 V
+name        = "ILM-E85x30 + planetary"
 n_joints    = 8            # 4 legs x hip + knee
-ratio       = 9.0
-tau_peak    = 120.0
-tau_rated   = 40.0
-w_noload_48 = 20.9         # rad/s at 48 V (datasheet). no-load speed scales with V
-v_nominal   = 48.0
-v_min       = 15.0
-v_max       = 60.0
-mass_kg     = 1.42
-rotor_inertia_kgm2 = 2e-4  # [M] ESTIMATE, robstride.com doesn't publish it (checked 2026-12-18). Mini Cheetah ~6e-5 scaled up to the 120 mm frame, could be 1e-4..5e-4. armature = ratio^2 * this
-kt_nm_arms  = 2.1          # [V] robstride.com, torque constant
-r_line_ohm  = 0.16         # [V] robstride.com, line resistance
-i_peak_apk  = 90.0         # [V] robstride.com, peak phase current
-bolt_flange = "35.86 x 9 x 9 mm (M5)"     # [V] robstride.com as written, pattern meaning not clear yet, read the STEP before CAD
-bolt_mount  = "106 x 10 x 6 mm (M4)"      # [V] same
+ratio       = 12.0         # 2D full-weight sweep 2026-12-19: r8 ?, r10 15, r12 16, r14 10 m/s (stalled). 12 wins
+gear_eff    = 0.9          # [M] single stage planetary
+motor_tau_peak = 10.6      # [V] TQ ILM-E85x30, peak at 20% off linear
+motor_w0_rpm   = 2572.0    # [V] star-parallel, no-load at motor_v
+motor_v     = 48.0         # [V] datasheet rated voltage, no-load scales with V
+kt_nm_a     = 0.154        # [V] star-parallel
+r_term_ohm  = 0.097        # [V] star-parallel terminal resistance
+motor_mass_kg = 0.822      # [V]
+v_min       = 15.0         # [M] driver
+v_max       = 110.0        # [M] needs a 100 V class FOC driver, plenty exist
+mass_kg     = 1.45         # [M] motor 0.82 + planetary, housing, bearings, driver ~0.6
+rotor_inertia_kgm2 = 1.5e-4  # [M] ESTIMATE, not on the datasheet. ~0.2 kg ring rotor, 52 mm bore, ~62 mm OD
+tau_rated   = 35.6         # [M] motor rated 3.3 Nm x 12 x 0.9
 
 [bus]
-v_oc        = 60.0         # battery open-circuit, V (sweep 48, 60, 80)
-r_pack_ohm  = 0.05         # guess, replace when a pack is chosen
+v_oc        = 100.8        # 24S Molicel P50B full charge (4.2 V x 24). 86 V nominal
+r_pack_ohm  = 0.05         # [M] guess, P50B DCIR not looked up yet. 24S2P planned
 regen_max_a = 20.0         # cap below drive max, HOUND ran 81 V on 100 V drives
 
 [contact]

@@ -1,9 +1,13 @@
 #sagittal.py  BP2's 2D running model, equations of motion in CasADi
 # Torso (x, y, pitch) + fore and hind leg (hip, knee, shank slide spring), Fig S1 of arXiv:2609.13290. gives M(q), C(q,qd), G(q), spring force, feet + jacobians. python model/sagittal.py runs the energy check.
+import sys
 import tomllib
 from pathlib import Path
 import casadi as ca
 import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sim"))
+import motor  # noqa: E402  frameless motor + ratio -> joint torque / speed
 
 CFG = Path(__file__).resolve().parents[1] / "acinonyx.toml"
 G0 = 9.81
@@ -20,8 +24,9 @@ def u(a):
 ROBOTS = ("bp2", "acx")
 
 
-def load_cfg(robot="bp2"):
-    """bp2 = the calibration copy as is. acx = same calibrated 2D body, our leg + RS04 + real back-EMF trapezoid at our bus"""
+def load_cfg(robot="bp2", ratio=None):
+    """bp2 = the calibration copy as is. acx = our robot at full weight: each 2D limb is a diagonal PAIR of real legs,
+    so limb mass, inertia, spring, rotor and motor torque all x2, torso gets the rest of [body] mass_kg"""
     if not CFG.exists():
         raise SystemExit(f"no config at {CFG}")
     c = tomllib.loads(CFG.read_text())
@@ -30,18 +35,24 @@ def load_cfg(robot="bp2"):
         return p
     if robot != "acx":
         raise SystemExit(f"robot must be one of {ROBOTS}, got {robot!r}")
-    leg, a, bus = c["leg"], c["actuator"], c["bus"]
-    # [M] torso + link inertias stay BP2's: our [body] numbers are BP2 placeholders and the 2D mass split only exists for BP2
-    p.update(L1=leg["thigh_m"], L2=leg["shank_m"], L3=leg["toe_m"], Ls0=leg["spring_rest_m"],
-             m1=leg["thigh_mass_kg"], m2=leg["shank_mass_kg"], m3=leg["toe_mass_kg"],
-             kp=leg["spring_k_nm"], kd=leg["spring_c_nsm"], mu=c["contact"]["mu"],
-             r1=a["ratio"], r2=a["ratio"], tau_max=a["tau_peak"],
-             w_max=a["w_noload_48"] * bus["v_oc"] / a["v_nominal"],   # no-load scales with bus V [M]
-             torque_curve="trapezoid")
-    if a["rotor_inertia_kgm2"] > 0:
-        p["Im"] = a["rotor_inertia_kgm2"]
-    else:
-        print(f"[acx] RS04 rotor inertia not in the config yet, using the BP2 guess Im = {p['Im']} [M]")
+    leg, a, bus, body = c["leg"], motor.derive(c["actuator"], ratio), c["bus"], c["body"]
+    PAIR = 2
+    m_leg = leg["thigh_mass_kg"] + leg["shank_mass_kg"] + leg["toe_mass_kg"]
+    m0 = body["mass_kg"] - 4 * m_leg
+    if m0 <= 0:
+        raise SystemExit(f"legs ({4 * m_leg:.1f} kg) weigh more than the whole robot ({body['mass_kg']} kg)")
+    if a["rotor_inertia_kgm2"] <= 0:
+        raise SystemExit(f"{a['name']} rotor_inertia_kgm2 not set in acinonyx.toml")
+    p.update(m0=m0, I0=m0 * (body["length_m"] ** 2 + body["height_m"] ** 2) / 12,   # torso as a box, pitch axis
+             L0=body["hip_x_m"], l0=0.0,
+             L1=leg["thigh_m"], L2=leg["shank_m"], L3=leg["toe_m"], Ls0=leg["spring_rest_m"],
+             m1=PAIR * leg["thigh_mass_kg"], m2=PAIR * leg["shank_mass_kg"], m3=PAIR * leg["toe_mass_kg"],
+             I1=PAIR * p["I1"], I2=PAIR * p["I2"], I3=PAIR * p["I3"],   # [M] link inertias still BP2's until Hephaestus gives real ones
+             kp=PAIR * leg["spring_k_nm"], kd=PAIR * leg["spring_c_nsm"], mu=c["contact"]["mu"],
+             r1=a["ratio"], r2=a["ratio"], Im=PAIR * a["rotor_inertia_kgm2"],
+             tau_max=PAIR * a["tau_peak"],     # two motors per 2D joint. report torques are pair torques, /2 per motor
+             w_max=motor.w0(a, bus["v_oc"]),
+             torque_curve="trapezoid", pair=PAIR)
     return p
 
 
@@ -96,9 +107,9 @@ def build(p=None, robot="bp2"):
             "mass": sum(b[0] for b in bodies)}
 
 
-def energy_check():
+def energy_check(robot="bp2"):
     """no motors, no ground, no damping -> energy has to stay put. if it drifts the EOM are wrong"""
-    p = dict(load_cfg(), kd=0.0)
+    p = dict(load_cfg(robot), kd=0.0)
     mdl = build(p)
     q, qd = ca.SX.sym("q", 9), ca.SX.sym("qd", 9)
     qdd = ca.solve(mdl["M"](q), -mdl["C"](q, qd) - mdl["G"](q) + mdl["tp"](q, qd))

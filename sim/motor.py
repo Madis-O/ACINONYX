@@ -1,5 +1,6 @@
 #motor.py  Acinonyx joint motor: back-EMF trapezoid, armature, battery sag, regen clamp
 # Same clip as Mac's mac.drive / MacMotor, but w0 moves with the bus voltage and the pack sags under load. numbers from acinonyx.toml. tests: python -m unittest sim/test_motor.py
+import math
 import tomllib
 from pathlib import Path
 import numpy as np
@@ -11,12 +12,25 @@ def load_cfg():
     if not CFG.exists():
         raise SystemExit(f"no config at {CFG}")
     c = tomllib.loads(CFG.read_text())
-    return c["actuator"], c["bus"]
+    return derive(c["actuator"]), c["bus"]
+
+
+def derive(a, ratio=None):
+    """frameless motor + gearbox -> joint side numbers. ratio overrides the toml (for the sweep)"""
+    a = dict(a)
+    if ratio is not None:
+        a["ratio"] = float(ratio)
+    a["tau_peak"] = a["motor_tau_peak"] * a["ratio"] * a["gear_eff"]
+    a["w_noload"] = a["motor_w0_rpm"] * 2 * math.pi / 60 / a["ratio"]   # rad/s at the joint, at motor_v
+    a["v_nominal"] = a["motor_v"]
+    return a
 
 
 def w0(a, v_bus):
     # no-load speed scales with bus voltage [M]
-    return a["w_noload_48"] * v_bus / a["v_nominal"]
+    if not a["v_min"] <= v_bus <= a["v_max"] * 1.05:
+        raise SystemExit(f"bus {v_bus:.1f} V outside {a['name']} range {a['v_min']}-{a['v_max']} V")
+    return a["w_noload"] * v_bus / a["v_nominal"]
 
 
 def clip(tau_cmd, w, a, v_bus):

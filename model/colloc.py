@@ -1,5 +1,5 @@
 #colloc.py  Periodic BP2 gait by direct collocation, copy mode + speed mode
-# 4 segments (hind pair down, flight, fore pair down, flight), impact map at touchdown, BP2 eq S1/S2/11. usage: python model/colloc.py <bp2|acx> [v] | <bp2|acx> sweep [start] [step] [stop]
+# 4 segments (hind pair down, flight, fore pair down, flight), impact map at touchdown, BP2 eq S1/S2/11. usage: python model/colloc.py <bp2|acx> [v] | <bp2|acx> sweep [start] [step] [stop], add r=10 to override the gear ratio
 import sys
 from pathlib import Path
 import casadi as ca
@@ -12,6 +12,7 @@ CONTACT = [(0, 1), (0, 0), (1, 0), (0, 0)]
 Y0 = 0.60                   # torso height guess. BP2 runs at ~0.62 (Fig S2A), leg is 0.7 with the spring rest length. don't start at full reach, ipopt sticks there
 OUT = Path(__file__).resolve().parents[1] / "out"
 ROBOT = "bp2"               # set from the command line: bp2 = calibration copy, acx = ours
+RATIO = None                # r=10 on the command line overrides the toml gear ratio (acx only)
 
 # [M] joint ranges, paper doesn't give them. knee behind like Mac.
 # spring slide -5..+10 cm: a bound here is a wall with no wall force in the EOM, so it must never bind. 0..4 cm made it infeasible
@@ -71,7 +72,7 @@ def guess(v, p, mass):
 
 
 def solve(v, ws=None, verbose=True):
-    mdl = sagittal.build(robot=ROBOT)
+    mdl = sagittal.build(p=sagittal.load_cfg(ROBOT, RATIO), robot=ROBOT)
     p, B = mdl["p"], mdl["B"]
     Fbar = mdl["mass"] * sagittal.G0
     cap, trap = limit(p)
@@ -177,7 +178,7 @@ def solve(v, ws=None, verbose=True):
 
 def report(r):
     """acceptance numbers: torque vs trapezoid, hip own inertia term, coupling sign, C_y vs gravity"""
-    mdl = sagittal.build(robot=ROBOT)
+    mdl = sagittal.build(p=sagittal.load_cfg(ROBOT, RATIO), robot=ROBOT)
     p = mdl["p"]
     T = float(np.sum(r["T"]))
     print(f"\nv {r['v']:.2f} m/s, full cycle T {T:.3f} s ({1 / T:.2f} Hz), segments {np.round(r['T'], 3)}")
@@ -214,9 +215,10 @@ def report(r):
 
 
 def main():
-    global ROBOT
+    global ROBOT, RATIO
     OUT.mkdir(exist_ok=True)
-    args = sys.argv[1:]
+    args = [a for a in sys.argv[1:] if not a.startswith("r=")]
+    RATIO = next((float(a[2:]) for a in sys.argv[1:] if a.startswith("r=")), None)
     if not args or args[0] not in sagittal.ROBOTS:
         raise SystemExit(f"usage: colloc.py <{'|'.join(sagittal.ROBOTS)}> [v] | <robot> sweep [start] [step] [stop]")
     ROBOT, args = args[0], args[1:]
@@ -236,7 +238,7 @@ def main():
         if best is None:
             raise SystemExit("not even the start speed solves")
         report(best)
-        np.save(OUT / f"colloc_{ROBOT}_top.npy", best, allow_pickle=True)
+        np.save(OUT / f"colloc_{ROBOT}{f'_r{RATIO:g}' if RATIO else ''}_top.npy", best, allow_pickle=True)
         return
     v = float(args[0]) if args else 10.0
     r, err = solve(v)

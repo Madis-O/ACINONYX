@@ -2,6 +2,10 @@
 # Reads acinonyx.toml, prints target Fr, BP2 scaled to other hip heights, actuator mass share and tau*w0/4 per joint. usage: python model/sizing.py
 import tomllib
 from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sim"))
+import motor  # noqa: E402
 
 G = 9.81
 CFG = Path(__file__).resolve().parents[1] / "acinonyx.toml"
@@ -15,7 +19,7 @@ def main():
     if not CFG.exists():
         raise SystemExit(f"no config at {CFG}")
     c = tomllib.loads(CFG.read_text())
-    t, bp, a, bus, body = c["target"], c["bp2"], c["actuator"], c["bus"], c["body"]
+    t, bp, a, bus, body = c["target"], c["bp2"], motor.derive(c["actuator"]), c["bus"], c["body"]
 
     fr_bp = fr(bp["v_ms"], bp["hip_h_m"])
     print(f"target tier {t['tier']}: {t['v_goal_ms']} m/s at h {t['hip_h_m']} m -> Fr {fr(t['v_goal_ms'], t['hip_h_m']):.1f}")
@@ -38,9 +42,7 @@ def main():
               f"{bp['w_rads'] * s**-0.5:7.1f} | {100 * act_m / m:5.0f}%")
 
     # actuator at the actual bus. w0 scales with voltage [M]
-    w0 = a["w_noload_48"] * bus["v_oc"] / a["v_nominal"]
-    if not a["v_min"] <= bus["v_oc"] <= a["v_max"]:
-        raise SystemExit(f"bus {bus['v_oc']} V is outside {a['name']} range {a['v_min']}-{a['v_max']} V")
+    w0 = motor.w0(a, bus["v_oc"])   # fails loud if the bus is outside the driver range
     print(f"\n{a['name']} at {bus['v_oc']:.0f} V: w0 {w0:.1f} rad/s, tau*w0/4 {a['tau_peak'] * w0 / 4:.0f} W per joint, "
           f"{a['n_joints'] * a['tau_peak'] * w0 / 4:.0f} W all joints")
     print(f"actuators {act_m:.2f} kg = {100 * act_m / body['mass_kg']:.0f}% of {body['mass_kg']} kg body")

@@ -26,8 +26,13 @@ class MotorTests(unittest.TestCase):
             self.assertAlmostEqual(motor.clip(-1e4, w, A, 60.0), -motor.clip(1e4, -w, A, 60.0))
 
     def test_w0_scales_with_voltage(self):
-        self.assertAlmostEqual(motor.w0(A, 48.0), A["w_noload_48"])
-        self.assertAlmostEqual(motor.w0(A, 60.0), A["w_noload_48"] * 1.25)
+        self.assertAlmostEqual(motor.w0(A, A["v_nominal"]), A["w_noload"])
+        self.assertAlmostEqual(motor.w0(A, 1.25 * A["v_nominal"]), A["w_noload"] * 1.25)
+
+    def test_derive_from_ratio(self):
+        a = motor.derive(A, ratio=5.0)
+        self.assertAlmostEqual(a["tau_peak"] * 2, motor.derive(A, ratio=10.0)["tau_peak"])
+        self.assertAlmostEqual(a["w_noload"], 2 * motor.derive(A, ratio=10.0)["w_noload"])
 
     def test_armature_fails_loud_without_rotor(self):
         with self.assertRaises(SystemExit):

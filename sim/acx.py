@@ -13,7 +13,8 @@ sys.path.insert(0, str(HERE))
 import motor  # noqa: E402
 
 C = tomllib.loads((HERE.parent / "acinonyx.toml").read_text())
-BODY, LEG, ACT, BUS, CON, SIM = C["body"], C["leg"], C["actuator"], C["bus"], C["contact"], C["sim"]
+BODY, LEG, BUS, CON, SIM = C["body"], C["leg"], C["bus"], C["contact"], C["sim"]
+ACT = motor.derive(C["actuator"])
 LEGS = [("FL", 1, 1), ("FR", 1, -1), ("RL", -1, 1), ("RR", -1, -1)]   # name, x sign, y sign
 JOINTS = [f"{n}_{j}" for n, _, _ in LEGS for j in ("hip", "knee")]
 UPPER = LEG["thigh_m"]

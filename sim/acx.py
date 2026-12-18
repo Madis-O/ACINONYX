@@ -1,5 +1,5 @@
 #acx.py  Builds Acinonyx's MuJoCo model (MJCF) from acinonyx.toml
-# Same builder style as Mac's mac.py: hip + knee per leg (no ab/ad, sprinter doesn't turn), short shank, slide spring, toe. drive() = PD through sim/motor.py. python sim/acx.py runs a stand check.
+# Same builder style as Mac's mac.py: hip + knee per leg (no ab/ad, sprinter doesn't turn), short shank, slide spring, toe. hinge axis -y so + swings the foot forward, same sign as model/sagittal.py. drive() = PD through sim/motor.py. python sim/acx.py runs a stand check.
 # run with the Isaac env like Mac: uv run --project ../../IsaacLab --extra importers python sim/acx.py  (from ACINONYX/)
 import math
 import sys
@@ -50,10 +50,10 @@ def mjcf(ext=EXT, drop=0.0):
     for n, sx, sy in LEGS:
         legs += f"""
       <body name="{n}_thigh" pos="{sx * BODY['hip_x_m']} {sy * BODY['hip_y_m']} 0">
-        <joint name="{n}_hip" type="hinge" axis="0 1 0" range="-1.8 1.8" armature="{arm}" damping="0.05"/>
+        <joint name="{n}_hip" type="hinge" axis="0 -1 0" range="-1.8 1.8" armature="{arm}" damping="0.05"/>
         <geom type="capsule" fromto="0 0 0 0 0 {-UPPER}" size="0.03" mass="{LEG['thigh_mass_kg']}"/>
         <body name="{n}_shank" pos="0 0 {-UPPER}">
-          <joint name="{n}_knee" type="hinge" axis="0 1 0" range="-2.6 -0.05" armature="{arm}" damping="0.05"/>
+          <joint name="{n}_knee" type="hinge" axis="0 -1 0" range="-2.6 -0.05" armature="{arm}" damping="0.05"/>
           <geom type="capsule" fromto="0 0 0 0 0 {-LEG['shank_m']}" size="0.015" mass="{LEG['shank_mass_kg']}"/>
           <body name="{n}_toe" pos="0 0 {-(LEG['shank_m'] + LEG['spring_rest_m'])}">
             <joint name="{n}_spring" type="slide" axis="0 0 1" range="{sl_lo} {sl_hi}" stiffness="{LEG['spring_k_nm']}" damping="{LEG['spring_c_nsm']}"/>

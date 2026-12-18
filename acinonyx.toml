@@ -1,0 +1,59 @@
+# acinonyx.toml  single source of truth for Acinonyx numbers. units: m, kg, N, N*m, rad/s, V.
+# BP2-class starting point from ACINONYX.md, guesses until the ladder checks them.
+
+[target]
+tier        = "B"          # A | B | C, Madis picks
+v_goal_ms   = 13.5
+hip_h_m     = 0.55
+
+[bp2]                      # benchmark, arXiv:2609.13290 [V]. scaling reference for sizing.py
+v_ms        = 10.74        # outdoor peak
+hip_h_m     = 0.55         # standing height, used as hip height
+mass_kg     = 36.0
+tau_nm      = 120.0        # Table S1
+w_rads      = 21.4         # Table S1
+
+[body]
+mass_kg     = 36.0         # total, incl. battery. sim sums parts, this is the check
+length_m    = 0.80
+width_m     = 0.44
+torso_inertia_kgm2 = 0.10  # BP2 Table S3 I0, placeholder until the real body exists
+
+[leg]
+thigh_m     = 0.35
+shank_m     = 0.10         # short shank + toe, BP2 style
+toe_m       = 0.05
+thigh_mass_kg = 2.2        # placeholder, Hephaestus replaces from STL via to_sim style script
+shank_mass_kg = 0.1
+toe_mass_kg   = 0.5
+spring_k_nm   = 6000.0     # BP2 parallel spring, scale with leg length
+spring_c_nsm  = 10.0
+
+[actuator]                 # hip/knee only. no ab/ad, sprinter doesn't turn
+name        = "RS04"
+n_joints    = 8            # 4 legs x hip + knee
+ratio       = 9.0
+tau_peak    = 120.0
+tau_rated   = 40.0
+w_noload_48 = 20.9         # rad/s at 48 V (datasheet). no-load speed scales with V
+v_nominal   = 48.0
+v_min       = 15.0
+v_max       = 60.0
+mass_kg     = 1.42
+rotor_inertia_kgm2 = 0.0   # TODO from datasheet/STEP. armature = ratio^2 * this
+
+[bus]
+v_oc        = 60.0         # battery open-circuit, V (sweep 48, 60, 80)
+r_pack_ohm  = 0.05         # guess, replace when a pack is chosen
+regen_max_a = 20.0         # cap below drive max, HOUND ran 81 V on 100 V drives
+
+[contact]
+mu          = 0.9          # never infinite, randomize 0.7 to 1.0
+foot_r_m    = 0.02         # minimal sphere, per HOUND foot study
+
+[sim]
+physics_dt  = 0.001        # Mac: 1 ms physics
+substeps    = 2            # Mac: actuator updates every 2 ms
+policy_hz   = 50           # Mac. test 100 Hz if it chokes
+kp          = 80.0         # Mac trained soft, KP 80 / KD 2. torque scale is ~3x Mac so retune
+kd          = 2.0

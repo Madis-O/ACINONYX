@@ -1,0 +1,19 @@
+# python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# secrets / env (OPSEC)
+.env
+.env.*
+
+# sim + gen outputs
+out/
+*.stl
+*.pt
+logs/
+
+# macOS
+.DS_Store

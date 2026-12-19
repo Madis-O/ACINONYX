@@ -43,7 +43,7 @@ torque_curve = "flat"      # BP2 copy: flat limit like their Fig S2. "trapezoid"
 tau_flat = 110.0           # [M] read off Fig S2 H/I grey dashed lines
 
 [body]
-mass_kg     = 32.00        # budget.py: 20S2P LiPo, 0.25 kg toes, Scalmalloy cage frame 5.54. was 32.28 on 24S
+mass_kg     = 32.84        # budget.py: actuators 1.52 from a parts list, 20S2P LiPo, Scalmalloy cage 5.54. was 32.00 at 1.45 a piece
 length_m    = 0.80
 width_m     = 0.24         # torso box, from model/budget.py packaging: 2 ab/ad actuators side by side
 torso_inertia_kgm2 = 0.10  # BP2 Table S3 I0, placeholder until the real body exists
@@ -81,7 +81,7 @@ r_term_ohm  = 0.0315       # [R] stock 0.097 x (kt ratio)^2
 motor_mass_kg = 0.822      # [V]
 v_min       = 15.0         # [M] driver
 v_max       = 95.0         # [V] Elmo Gold Twitter R70/100: 95 V max, 85 nominal, 49.5 A RMS cont, 2x peak (~140 A amplitude), 22 g (43 with heatsink)
-mass_kg     = 1.45         # [M] motor 0.82 + planetary, housing, bearings, driver ~0.6
+mass_kg     = 1.52         # [M] parts list 19 dec: motor 822 [V], driver+heatsink 43 [V], 12:1 stage (steel ring 82, 3 planets 144, sun 20, carrier 60), bearings 130, 7075 housing 175, encoder+bolts 40
 rotor_inertia_kgm2 = 1.48e-4  # [V] TQ ILM-E series datasheet, 1.48 kg cm2. my guess was 1.5, close
 tau_rated   = 35.6         # [M] motor rated 3.3 Nm x 12 x 0.9, knee x1.42 x 0.97 on top
 
@@ -140,5 +140,5 @@ electronics_kg  = 1.00     # [M] compute, IMU, CAN, power board. drivers count i
 wiring_kg       = 0.80     # [M] 100 V harness to 12 joints
 frame_kg        = 5.54     # stiff cage frame.stl (2.07e6 mm3) printed in Scalmalloy 2.67 g/cc [V]. was 7075 5.83. SF 4.4 -> ~4.3 (490 vs 503 MPa)
 belt_kg         = 0.10     # [M] knee belt + pulleys per leg
-act_od_m        = 0.100    # [M] ILM-E85 is 85 OD, + housing and planetary
-act_len_m       = 0.060    # [M] axial: 30 mm motor + planetary + bearings
+act_od_m        = 0.095    # [M] 92 mm housing over the 85 OD motor + flange
+act_len_m       = 0.075    # [M] axial: motor 42.7 [V] + 12:1 stage ~15 + bearings and caps ~15

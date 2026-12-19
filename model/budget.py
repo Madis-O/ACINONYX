@@ -10,6 +10,16 @@ import motor  # noqa: E402
 CFG = Path(__file__).resolve().parents[1] / "acinonyx.toml"
 
 
+def body_parts(c):
+    """everything but the leg links: rides in the 2D torso"""
+    b, a = c["budget"], motor.derive(c["actuator"])
+    cells = b["cells_series"] * b["cells_parallel"]
+    return {f"actuators {a['n_joints']}x": a["n_joints"] * a["mass_kg"],
+            f"battery {b['cells_series']}S{b['cells_parallel']}P": cells * b["cell_mass_kg"] + b["pack_extra_kg"],
+            "electronics": b["electronics_kg"], "wiring": b["wiring_kg"], "frame": b["frame_kg"],
+            "belts 4x": 4 * b["belt_kg"]}
+
+
 def main():
     if not CFG.exists():
         raise SystemExit(f"no config at {CFG}")
@@ -18,14 +28,8 @@ def main():
         raise SystemExit("no [budget] in acinonyx.toml")
     b, a, leg = c["budget"], motor.derive(c["actuator"]), c["leg"]
     cells = b["cells_series"] * b["cells_parallel"]
-    parts = {
-        f"actuators {a['n_joints']}x": a["n_joints"] * a["mass_kg"],
-        f"battery {b['cells_series']}S{b['cells_parallel']}P": cells * b["cell_mass_kg"] + b["pack_extra_kg"],
-        "electronics": b["electronics_kg"],
-        "wiring": b["wiring_kg"],
-        "frame": b["frame_kg"],
-        "legs 4x (thigh, shank, toe, belt)": 4 * (leg["thigh_mass_kg"] + leg["shank_mass_kg"] + leg["toe_mass_kg"] + b["belt_kg"]),
-    }
+    parts = body_parts(c)
+    parts["legs 4x (thigh, shank, toe)"] = 4 * (leg["thigh_mass_kg"] + leg["shank_mass_kg"] + leg["toe_mass_kg"])
     total = sum(parts.values())
     for k, v in parts.items():
         print(f"  {k:34s} {v:6.2f} kg  {100 * v / total:4.0f}%")

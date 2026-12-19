@@ -24,7 +24,7 @@ def u(a):
 ROBOTS = ("bp2", "acx")
 
 
-def load_cfg(robot="bp2", ratio=None, thigh=None, lower=None, hipx=None):
+def load_cfg(robot="bp2", ratio=None, thigh=None, lower=None, hipx=None, family=None):
     """bp2 = the calibration copy as is. acx = our robot at full weight: each 2D limb is a diagonal PAIR of real legs,
     so limb mass, inertia, spring, rotor and motor torque all x2, torso gets the rest of [body] mass_kg"""
     if not CFG.exists():
@@ -64,7 +64,39 @@ def load_cfg(robot="bp2", ratio=None, thigh=None, lower=None, hipx=None):
         s = lower / (p["L2"] + p["Ls0"] + p["L3"])
         p.update(L2=p["L2"] * s, Ls0=p["Ls0"] * s, L3=p["L3"] * s, m2=p["m2"] * s, m3=p["m3"] * s,
                  I2=p["I2"] * s**3, I3=p["I3"] * s**3)
+    if family:
+        p.update(fam_legs(family, PAIR, c))
     return p
+
+
+def fam_legs(family, pair, c):
+    """real Hephaestus legs from parts/<family>/props.toml: thigh + shank mass, COM, inertia. toe stays placeholder,
+    torso = budget.py body parts (actuators, battery, frame...), so total mass is what this family would really weigh"""
+    import re
+    import budget
+    name, *pick = family.split(":")     # light_sf1.5_ti64:thigh:shank_3mm picks which voxel size per part
+    f = CFG.parent / "parts" / name / "props.toml"
+    if not f.exists():
+        raise SystemExit(f"no props for family {name!r} at {f}")
+    raw = f.read_text()
+    props = tomllib.loads(raw)
+    keys = pick or ["thigh", "shank"]
+    out = {}
+    for k, (mi, ii, li) in zip(keys, (("m1", "I1", "l1"), ("m2", "I2", "l2"))):
+        d = props.get(k)
+        if not d or d.get("status") != "ok":
+            raise SystemExit(f"{name} {k} isn't ok in {f}")
+        sec = raw[raw.index(f"[{k}]"):]
+        ax = re.search(r"through x ([\d.]+), y ([\d.]+)", sec)
+        if not ax:
+            raise SystemExit(f"no joint axis comment for {name} {k}")
+        r = ((d["com_mm"][0] - float(ax[1])) ** 2 + (d["com_mm"][1] - float(ax[2])) ** 2) ** 0.5 / 1000
+        i_axis = d.get("i_hip_kgm2", d.get("i_knee_kgm2"))
+        out.update({mi: pair * d["mass_kg"], li: r, ii: pair * (i_axis - d["mass_kg"] * r * r)})
+    m_leg = out["m1"] / pair + out["m2"] / pair + c["leg"]["toe_mass_kg"]
+    m0 = sum(budget.body_parts(c).values())
+    out.update(m0=m0, I0=m0 * (c["body"]["length_m"] ** 2 + c["body"]["height_m"] ** 2) / 12, total_kg=m0 + 4 * m_leg)
+    return out
 
 
 def build(p=None, robot="bp2"):

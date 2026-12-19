@@ -223,11 +223,13 @@ def main():
     OUT.mkdir(exist_ok=True)
     opts = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
     args = [a for a in sys.argv[1:] if "=" not in a]
-    bad = set(opts) - {"r", "thigh", "lower", "hipx"}
+    bad = set(opts) - {"r", "thigh", "lower", "hipx", "family"}
     if bad:
-        raise SystemExit(f"unknown option(s) {bad}, know r= thigh= lower= hipx=")
+        raise SystemExit(f"unknown option(s) {bad}, know r= thigh= lower= hipx= family=")
     RATIO = float(opts["r"]) if "r" in opts else None
     LEGS.update({k: float(opts[k]) for k in ("thigh", "lower", "hipx") if k in opts})
+    if "family" in opts:
+        LEGS["family"] = opts["family"]
     if LEGS:   # height guess follows the leg, same 0.86 of full reach as the default 0.60 / 0.70
         p = sagittal.load_cfg("acx", RATIO, **LEGS)
         Y0 = 0.857 * (p["L1"] + p["L2"] + p["Ls0"] + p["L3"])
@@ -254,7 +256,7 @@ def main():
         if best is None:
             raise SystemExit("not even the start speed solves")
         report(best)
-        np.save(OUT / f"colloc_{ROBOT}{f'_r{RATIO:g}' if RATIO else ''}{''.join(f'_{k}{v:g}' for k, v in LEGS.items())}_top.npy", best, allow_pickle=True)
+        np.save(OUT / f"colloc_{ROBOT}{f'_r{RATIO:g}' if RATIO else ''}{''.join(f'_{k}{v:g}' if isinstance(v, float) else f'_{v}' for k, v in LEGS.items())}_top.npy", best, allow_pickle=True)
         return
     v = float(args[0]) if args else 10.0
     r, err = solve(v)

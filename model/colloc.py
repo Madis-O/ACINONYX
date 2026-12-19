@@ -256,7 +256,7 @@ def main():
         if best is None:
             raise SystemExit("not even the start speed solves")
         report(best)
-        np.save(OUT / f"colloc_{ROBOT}{f'_r{RATIO:g}' if RATIO else ''}{''.join(f'_{k}{v:g}' if isinstance(v, float) else f'_{v}' for k, v in LEGS.items())}_top.npy", best, allow_pickle=True)
+        np.save(OUT / f"colloc_{ROBOT}{f'_r{RATIO:g}' if RATIO else ''}{''.join(f'_{k}{v:g}' if isinstance(v, float) else '_' + v.replace(':', '+') for k, v in LEGS.items())}_top.npy", best, allow_pickle=True)
         return
     v = float(args[0]) if args else 10.0
     r, err = solve(v)

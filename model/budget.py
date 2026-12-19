@@ -35,14 +35,14 @@ def main():
         print(f"  {k:34s} {v:6.2f} kg  {100 * v / total:4.0f}%")
     v_nom = b["cells_series"] * 3.6
     print(f"  {'total':34s} {total:6.2f} kg   (toml [body] mass_kg {c['body']['mass_kg']})")
-    print(f"pack {v_nom:.0f} V nominal, {cells * 18 / 1000:.2f} kWh, ~{b['cells_parallel'] * 60 * v_nom / 1000:.1f} kW continuous")
+    print(f"pack {v_nom:.0f} V nominal, {cells * b['cell_wh'] / 1000:.2f} kWh, ~{b['cells_parallel'] * b['cell_cont_a'] * v_nom / 1000:.1f} kW continuous")
     # packaging: ab/ad actuators lie along x inside the torso, left + right side by side. hip + knee actuators stack
     # outboard on the hip axis (knee inboard, belt down the thigh), thigh outboard of that
     hip_y = b["act_od_m"] / 2 + 0.01                     # 2 cm gap between the left and right ab/ad
     abad = 2 * b["act_len_m"] + 0.015                    # two actuators + thigh hub half width
-    rows = b["cells_series"] * b["cells_parallel"] / 4  # pack 4 cells wide, standing up
+    mods, (ml, mw, mh) = cells // b["module_s"], b["module_m"]  # 6S packs lying in a row along the body
     print(f"packaging: hip_y {hip_y:.3f} m, abad_offset {abad:.3f} m, torso >= {2 * (hip_y + b['act_od_m'] / 2):.2f} m wide, "
-          f"leg planes {2 * (hip_y + abad):.2f} m apart, pack 4 x {rows:.0f} cells = {4 * b['cell_d_m']:.3f} x {rows * b['cell_d_m']:.3f} x {b['cell_l_m']} m")
+          f"leg planes {2 * (hip_y + abad):.2f} m apart, pack {mods} x 6S modules, 2 wide = {mods / 2 * ml:.3f} x {2 * mw:.3f} x {mh} m")
     if abs(total - c["body"]["mass_kg"]) > 0.5:
         print(f"!! [body] mass_kg is off by {total - c['body']['mass_kg']:+.2f} kg, update it")
 

@@ -244,7 +244,11 @@ def main():
             if r is None:
                 why = err.split("return_status is")[-1].strip() if "return_status" in err else err.splitlines()[-1][:80]
                 print(f"{v:.2f} m/s: failed, ipopt says {why}")
-                break
+                if best is None or step <= 0.25 + 1e-9:   # 1 m/s steps hid the differences between leg sets, so halve down to 0.25
+                    break
+                step /= 2
+                v = best["v"] + step
+                continue
             print(f"{v:.2f} m/s: ok, T {np.sum(r['T']):.3f} s")
             best, ws, v = r, r, v + step
         if best is None:

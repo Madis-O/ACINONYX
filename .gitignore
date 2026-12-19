@@ -17,3 +17,13 @@ logs/
 
 # macOS
 .DS_Store
+
+# overnight + parts
+*.npy
+*.npz
+*.log
+*.vtk
+*.vtu
+*.step
+*.stp
+overnight-report.md

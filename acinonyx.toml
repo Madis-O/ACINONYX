@@ -80,7 +80,7 @@ motor_mass_kg = 0.822      # [V]
 v_min       = 15.0         # [M] driver
 v_max       = 110.0        # [M] needs a 100 V class FOC driver, plenty exist
 mass_kg     = 1.45         # [M] motor 0.82 + planetary, housing, bearings, driver ~0.6
-rotor_inertia_kgm2 = 1.5e-4  # [M] ESTIMATE, not on the datasheet. ~0.2 kg ring rotor, 52 mm bore, ~62 mm OD
+rotor_inertia_kgm2 = 1.48e-4  # [V] TQ ILM-E series datasheet, 1.48 kg cm2. my guess was 1.5, close
 tau_rated   = 35.6         # [M] motor rated 3.3 Nm x 12 x 0.9
 
 [bus]

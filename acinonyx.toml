@@ -43,7 +43,7 @@ torque_curve = "flat"      # BP2 copy: flat limit like their Fig S2. "trapezoid"
 tau_flat = 110.0           # [M] read off Fig S2 H/I grey dashed lines
 
 [body]
-mass_kg     = 36.0         # total, incl. battery. sim sums parts, this is the check
+mass_kg     = 32.45        # budget.py body parts + 4 stiff_sf2.5_al7075 legs (3 mm). was 36 placeholder
 length_m    = 0.80
 width_m     = 0.24         # torso box, from model/budget.py packaging: 2 ab/ad actuators side by side
 torso_inertia_kgm2 = 0.10  # BP2 Table S3 I0, placeholder until the real body exists
@@ -55,8 +55,8 @@ hip_y_m     = 0.06         # [M] ab/ad axis sideways, budget.py packaging
 thigh_m     = 0.45         # 2D leg sweep 2026-12-19 at r12 full weight: 0.45/0.30 17.25 m/s, 0.50/0.25 17.75 (inside solver noise, +1.3 kg). 0.35/0.35 15.25
 shank_m     = 0.085        # lower leg 0.30 total = shank + spring rest + toe, short like a cheetah's
 toe_m       = 0.045
-thigh_mass_kg = 2.83       # placeholder, BP2 2.2 scaled to 0.45 m. Hephaestus replaces from STL via to_sim style script
-shank_mass_kg = 0.086      # placeholder, scaled to the shorter lower leg
+thigh_mass_kg = 0.848      # stiff_sf2.5_al7075 thigh_3mm, Hephaestus. family runs 2026-12-19: stiff al 16.7 m/s, light ti 15.1, std ti 14.8 (2D, 2 passes)
+shank_mass_kg = 0.195      # stiff_sf2.5_al7075 shank_3mm. parts/<family>/props.toml has the rest
 toe_mass_kg   = 0.43       # placeholder, scaled
 spring_rest_m = 0.17       # [M] spring section rest length, BP2 Fig S2A scaled. leg = thigh + shank + this + toe = 0.75
 spring_k_nm   = 6000.0     # BP2 parallel spring, scale with leg length

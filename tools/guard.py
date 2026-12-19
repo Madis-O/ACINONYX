@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LOG = ROOT / "out" / "guard.log"
 BLACKOUT = ROOT / "train" / "blackout.pyw"
 PYW = ROOT / ".venv" / "Scripts" / "pythonw.exe"
-HOT, COOL = 75.0, 68.0          # C. pause above HOT, resume below COOL. quiet fans overnight
+HOT, COOL = 80.0, 72.0          # C. pause above HOT, resume below COOL. 80 with the external cooler on, was 75 for quiet nights
 JOBS = ("colloc.py", "heph", "hephaestus")   # my heavy stuff, nothing else gets touched
 STOP = sys.argv[1] if len(sys.argv) > 1 else "10:58"
 

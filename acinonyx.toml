@@ -69,7 +69,7 @@ knee_drive    = "belt from a hip-mounted motor"   # [R] keep leg inertia low (MI
 # old pick was RS04 (120 Nm, 20.9 rad/s at 48 V, 1.42 kg, 15-60 V), dropped 2026-12-19: 784 W per joint and stuck at 60 V
 name        = "ILM-E85x30 + planetary"
 n_joints    = 12           # 4 legs x ab/ad + hip + knee. BP2 has ab/ad (its reward damps it when running straight) [V]
-ratio       = 12.0         # 2D full-weight sweep 2026-12-19: r8 14, r10 15, r12 16, r14 10 m/s (stalled). 12 wins
+ratio       = 12.0         # 2D sweep 2026-12-19 at 36 kg: r8 14, r10 15, r12 16, r14 10 m/s. recheck at 32.28 kg: r10 17.75, r11 17.94, r12 18.12. flat, power is the wall not the ratio
 gear_eff    = 0.9          # [M] single stage planetary
 motor_tau_peak = 10.6      # [V] TQ ILM-E85x30, peak at 20% off linear
 motor_w0_rpm   = 2572.0    # [V] star-parallel, no-load at motor_v

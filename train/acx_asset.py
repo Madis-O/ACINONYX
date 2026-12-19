@@ -57,7 +57,7 @@ def export(path=XML):
 
 def stand_pose():
     hip, knee = acx.stand_angles()
-    return {".*_hip": hip, ".*_knee": knee, ".*_spring": 0.0}
+    return {".*_ab": 0.0, ".*_hip": hip, ".*_knee": knee, ".*_spring": 0.0}
 
 
 def hip_height():
@@ -75,7 +75,7 @@ def robot_cfg(min_delay=0, max_delay=0):
         soft_joint_pos_limit_factor=0.95,
         actuators={
             "legs": AcxMotorCfg(
-                joint_names_expr=[".*_hip", ".*_knee"],
+                joint_names_expr=[".*_ab", ".*_hip", ".*_knee"],
                 stiffness=acx.KP, damping=acx.KD,
                 actuator_effort_limit=acx.ACT["tau_peak"],
                 actuator_velocity_limit=motor.w0(acx.ACT, acx.BUS["v_oc"]),   # 26.1 rad/s at 60 V, no pack sag in here yet

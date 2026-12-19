@@ -24,7 +24,7 @@ def u(a):
 ROBOTS = ("bp2", "acx")
 
 
-def load_cfg(robot="bp2", ratio=None):
+def load_cfg(robot="bp2", ratio=None, thigh=None, lower=None):
     """bp2 = the calibration copy as is. acx = our robot at full weight: each 2D limb is a diagonal PAIR of real legs,
     so limb mass, inertia, spring, rotor and motor torque all x2, torso gets the rest of [body] mass_kg"""
     if not CFG.exists():
@@ -53,6 +53,14 @@ def load_cfg(robot="bp2", ratio=None):
              tau_max=PAIR * a["tau_peak"],     # two motors per 2D joint. report torques are pair torques, /2 per motor
              w_max=motor.w0(a, bus["v_oc"]),
              torque_curve="trapezoid", pair=PAIR)
+    # leg length sweep: a link keeps its cross section, so mass goes with L and inertia with L^3 [M]. body mass stays, so total moves with it
+    if thigh:
+        s = thigh / p["L1"]
+        p.update(L1=thigh, m1=p["m1"] * s, I1=p["I1"] * s**3)
+    if lower:   # knee -> foot: shank + spring rest + toe all stretch together
+        s = lower / (p["L2"] + p["Ls0"] + p["L3"])
+        p.update(L2=p["L2"] * s, Ls0=p["Ls0"] * s, L3=p["L3"] * s, m2=p["m2"] * s, m3=p["m3"] * s,
+                 I2=p["I2"] * s**3, I3=p["I3"] * s**3)
     return p
 
 

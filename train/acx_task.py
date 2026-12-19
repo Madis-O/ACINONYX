@@ -101,6 +101,8 @@ class AcxRewards(RewardsCfg):
     termination = RewTerm(func=mdp.is_terminated, weight=-200.0)   # Mac lesson: without it falling early is the best policy
     trot = RewTerm(func=trot_imitation, weight=1.0)
     motor_power = RewTerm(func=motor_power, weight=-5.0e-5)        # ~3 kW sprinting costs ~0.15/s, tracking pays 2
+    # BP2 trick: damp ab/ad when running straight, it's there to catch the robot, not to wobble [V, arXiv 2609.13290]
+    straight = RewTerm(func=mdp.joint_deviation_l1, weight=-0.5, params={"asset_cfg": SceneEntityCfg("robot", joint_names=[".*_ab"])})
 
 
 @configclass
@@ -132,9 +134,9 @@ class AcxSprintEnvCfg(LocomotionVelocityRoughEnvCfg):
         P.gait_clock = ObsTerm(func=clock_obs)
         for term in ("base_ang_vel", "projected_gravity", "velocity_commands", "joint_pos", "joint_vel", "actions"):
             getattr(P, term).clip = (-100.0, 100.0)
-        # actions: hip + knee only, springs are passive
-        self.actions.joint_pos.joint_names = [".*_hip", ".*_knee"]
-        self.actions.joint_pos.scale = 0.5    # trot ref swings ~1 rad, Mac's 0.25 can't reach it
+        # actions: ab/ad + hip + knee, springs are passive
+        self.actions.joint_pos.joint_names = [".*_ab", ".*_hip", ".*_knee"]
+        self.actions.joint_pos.scale = {".*_ab": 0.15, ".*_hip": 0.5, ".*_knee": 0.5}   # trot ref swings ~1 rad, ab/ad only needs a little
         # commands: straight ahead, it's a sprinter
         r = self.commands.base_velocity.ranges
         r.lin_vel_x, r.lin_vel_y, r.ang_vel_z = (0.0, V_START), (0.0, 0.0), (-0.3, 0.3)

@@ -1,5 +1,5 @@
 #colloc.py  Periodic BP2 gait by direct collocation, copy mode + speed mode
-# 4 segments (hind pair down, flight, fore pair down, flight), impact map at touchdown, BP2 eq S1/S2/11. usage: python model/colloc.py <bp2|acx> [v] | <bp2|acx> sweep [start] [step] [stop], add r=10 to override the gear ratio
+# 4 segments (hind pair down, flight, fore pair down, flight), impact map at touchdown, BP2 eq S1/S2/11. usage: python model/colloc.py <bp2|acx> [v] | <bp2|acx> sweep [start] [step] [stop], add r=12 thigh=0.4 lower=0.35 to override ratio / leg lengths
 import sys
 from pathlib import Path
 import casadi as ca
@@ -13,6 +13,7 @@ Y0 = 0.60                   # torso height guess. BP2 runs at ~0.62 (Fig S2A), l
 OUT = Path(__file__).resolve().parents[1] / "out"
 ROBOT = "bp2"               # set from the command line: bp2 = calibration copy, acx = ours
 RATIO = None                # r=10 on the command line overrides the toml gear ratio (acx only)
+LEGS = {}                   # thigh=0.4 lower=0.35 on the command line override leg lengths (acx only)
 
 # [M] joint ranges, paper doesn't give them. knee behind like Mac.
 # spring slide -5..+10 cm: a bound here is a wall with no wall force in the EOM, so it must never bind. 0..4 cm made it infeasible
@@ -72,7 +73,7 @@ def guess(v, p, mass):
 
 
 def solve(v, ws=None, verbose=True):
-    mdl = sagittal.build(p=sagittal.load_cfg(ROBOT, RATIO), robot=ROBOT)
+    mdl = sagittal.build(p=sagittal.load_cfg(ROBOT, RATIO, **LEGS), robot=ROBOT)
     p, B = mdl["p"], mdl["B"]
     Fbar = mdl["mass"] * sagittal.G0
     cap, trap = limit(p)
@@ -178,10 +179,13 @@ def solve(v, ws=None, verbose=True):
 
 def report(r):
     """acceptance numbers: torque vs trapezoid, hip own inertia term, coupling sign, C_y vs gravity"""
-    mdl = sagittal.build(p=sagittal.load_cfg(ROBOT, RATIO), robot=ROBOT)
+    mdl = sagittal.build(p=sagittal.load_cfg(ROBOT, RATIO, **LEGS), robot=ROBOT)
     p = mdl["p"]
     T = float(np.sum(r["T"]))
     print(f"\nv {r['v']:.2f} m/s, full cycle T {T:.3f} s ({1 / T:.2f} Hz), segments {np.round(r['T'], 3)}")
+    h = float(np.mean(np.hstack([q[1] for q in r["Q"]])))   # torso = hip height in the 2D model
+    print(f"  mass {float(mdl['mass']):.1f} kg, leg {p['L1'] + p['L2'] + p['Ls0'] + p['L3']:.2f} m (thigh {p['L1']:.2f}), "
+          f"mean hip height {h:.3f} m -> Fr {r['v'] ** 2 / (sagittal.G0 * h):.1f}")
     tau = np.hstack(r["TAU"])
     w = np.hstack([qd[sagittal.ACT, :-1] for qd in r["QD"]])
     cap, trap = limit(p)
@@ -215,10 +219,18 @@ def report(r):
 
 
 def main():
-    global ROBOT, RATIO
+    global ROBOT, RATIO, Y0
     OUT.mkdir(exist_ok=True)
-    args = [a for a in sys.argv[1:] if not a.startswith("r=")]
-    RATIO = next((float(a[2:]) for a in sys.argv[1:] if a.startswith("r=")), None)
+    opts = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
+    args = [a for a in sys.argv[1:] if "=" not in a]
+    bad = set(opts) - {"r", "thigh", "lower"}
+    if bad:
+        raise SystemExit(f"unknown option(s) {bad}, know r= thigh= lower=")
+    RATIO = float(opts["r"]) if "r" in opts else None
+    LEGS.update({k: float(opts[k]) for k in ("thigh", "lower") if k in opts})
+    if LEGS:   # height guess follows the leg, same 0.86 of full reach as the default 0.60 / 0.70
+        p = sagittal.load_cfg("acx", RATIO, **LEGS)
+        Y0 = 0.857 * (p["L1"] + p["L2"] + p["Ls0"] + p["L3"])
     if not args or args[0] not in sagittal.ROBOTS:
         raise SystemExit(f"usage: colloc.py <{'|'.join(sagittal.ROBOTS)}> [v] | <robot> sweep [start] [step] [stop]")
     ROBOT, args = args[0], args[1:]
@@ -238,7 +250,7 @@ def main():
         if best is None:
             raise SystemExit("not even the start speed solves")
         report(best)
-        np.save(OUT / f"colloc_{ROBOT}{f'_r{RATIO:g}' if RATIO else ''}_top.npy", best, allow_pickle=True)
+        np.save(OUT / f"colloc_{ROBOT}{f'_r{RATIO:g}' if RATIO else ''}{''.join(f'_{k}{v:g}' for k, v in LEGS.items())}_top.npy", best, allow_pickle=True)
         return
     v = float(args[0]) if args else 10.0
     r, err = solve(v)

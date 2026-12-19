@@ -1,5 +1,5 @@
 #acx.py  Builds Acinonyx's MuJoCo model (MJCF) from acinonyx.toml
-# Same builder style as Mac's mac.py: hip + knee per leg (no ab/ad, sprinter doesn't turn), short shank, slide spring, toe. hinge axis -y so + swings the foot forward, same sign as model/sagittal.py. drive() = PD through sim/motor.py. python sim/acx.py runs a stand check.
+# Same builder style as Mac's mac.py: ab/ad + hip + knee per leg (BP2 has ab/ad), hip + knee motors on the ab/ad module, short shank, slide spring, toe. hinge axis -y so + swings the foot forward, same sign as model/sagittal.py. drive() = PD through sim/motor.py. python sim/acx.py runs a stand check.
 # run with the Isaac env like Mac: uv run --project ../../IsaacLab --extra importers python sim/acx.py  (from ACINONYX/)
 import math
 import sys
@@ -16,7 +16,8 @@ C = tomllib.loads((HERE.parent / "acinonyx.toml").read_text())
 BODY, LEG, BUS, CON, SIM = C["body"], C["leg"], C["bus"], C["contact"], C["sim"]
 ACT = motor.derive(C["actuator"])
 LEGS = [("FL", 1, 1), ("FR", 1, -1), ("RL", -1, 1), ("RR", -1, -1)]   # name, x sign, y sign
-JOINTS = [f"{n}_{j}" for n, _, _ in LEGS for j in ("hip", "knee")]
+JOINTS = [f"{n}_{j}" for n, _, _ in LEGS for j in ("hip", "knee")]   # the sagittal ones, trot ref drives these
+ABAD = [f"{n}_ab" for n, _, _ in LEGS]
 UPPER = LEG["thigh_m"]
 LOWER = LEG["shank_m"] + LEG["spring_rest_m"] + LEG["toe_m"]   # knee -> foot at spring rest
 EXT = 0.78                 # standing height / full leg, same as Mac. 0.78 * 0.70 = 0.546, right at hip_h 0.55
@@ -27,10 +28,15 @@ def leg_mass():
     return LEG["thigh_mass_kg"] + LEG["shank_mass_kg"] + LEG["toe_mass_kg"]
 
 
+def module_mass():
+    """hip + knee actuator ride on the ab/ad link, right at the hip (knee by belt), not on the thigh"""
+    return 2 * ACT["mass_kg"]
+
+
 def torso_mass():
-    m = BODY["mass_kg"] - 4 * leg_mass()
+    m = BODY["mass_kg"] - 4 * (leg_mass() + module_mass())   # torso keeps the 4 ab/ad actuators + battery + frame
     if m <= 0:
-        raise SystemExit(f"legs weigh more than the whole robot ({4 * leg_mass():.1f} kg vs {BODY['mass_kg']} kg)")
+        raise SystemExit(f"legs + hip modules weigh more than the whole robot ({4 * (leg_mass() + module_mass()):.1f} kg vs {BODY['mass_kg']} kg)")
     return m
 
 
@@ -47,10 +53,13 @@ def mjcf(ext=EXT, drop=0.0):
     arm = motor.armature(ACT)   # fails loud if the rotor inertia isn't in the toml
     z0 = ext * (UPPER + LOWER) + CON["foot_r_m"] + drop
     sl_lo, sl_hi = -0.05, 0.10   # same slide window as colloc, the spring sets where it sits
-    legs, acts = "", ""
+    legs, acts, excl = "", "", ""
     for n, sx, sy in LEGS:
         legs += f"""
-      <body name="{n}_thigh" pos="{sx * BODY['hip_x_m']} {sy * BODY['hip_y_m']} 0">
+      <body name="{n}_module" pos="{sx * BODY['hip_x_m']} {sy * BODY['hip_y_m']} 0">
+       <joint name="{n}_ab" type="hinge" axis="1 0 0" range="-0.5 0.5" armature="{arm}" damping="0.05"/>
+       <geom type="cylinder" fromto="0 0 0 0 {sy * LEG['abad_offset_m']} 0" size="0.06" mass="{module_mass()}" rgba="0.3 0.3 0.35 1"/>
+      <body name="{n}_thigh" pos="0 {sy * LEG['abad_offset_m']} 0">
         <joint name="{n}_hip" type="hinge" axis="0 -1 0" range="-1.8 1.8" armature="{arm}" damping="0.05"/>
         <geom type="capsule" fromto="0 0 0 0 0 {-UPPER}" size="0.03" mass="{LEG['thigh_mass_kg']}"/>
         <body name="{n}_shank" pos="0 0 {-UPPER}">
@@ -63,8 +72,10 @@ def mjcf(ext=EXT, drop=0.0):
             <geom name="{n}_foot" type="sphere" pos="0 0 {-LEG['toe_m']}" size="{CON['foot_r_m']}" mass="0.0001" friction="{CON['mu']} 0.005 0.0001"/>
           </body>
         </body>
+      </body>
       </body>"""
-        for j in ("hip", "knee"):
+        excl += f'    <exclude body1="body" body2="{n}_thigh"/>\n'   # thigh is a grandchild now, top of it sits inside the torso box
+        for j in ("ab", "hip", "knee"):
             acts += f'    <motor name="{n}_{j}" joint="{n}_{j}"/>\n'
     return f"""<mujoco model="acinonyx">
   <compiler angle="radian"/>
@@ -78,6 +89,8 @@ def mjcf(ext=EXT, drop=0.0):
       <geom type="box" size="{BODY['length_m'] / 2} {BODY['width_m'] / 2} {BODY['height_m'] / 2}" mass="{torso_mass()}" rgba="0.7 0.7 0.75 1"/>{legs}
     </body>
   </worldbody>
+  <contact>
+{excl}  </contact>
   <actuator>
 {acts}  </actuator>
 </mujoco>"""

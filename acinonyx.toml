@@ -43,7 +43,7 @@ torque_curve = "flat"      # BP2 copy: flat limit like their Fig S2. "trapezoid"
 tau_flat = 110.0           # [M] read off Fig S2 H/I grey dashed lines
 
 [body]
-mass_kg     = 32.28        # budget.py: LiPo pack, 0.25 kg toes, Scalmalloy cage frame 5.54. was 35.28
+mass_kg     = 32.00        # budget.py: 20S2P LiPo, 0.25 kg toes, Scalmalloy cage frame 5.54. was 32.28 on 24S
 length_m    = 0.80
 width_m     = 0.24         # torso box, from model/budget.py packaging: 2 ab/ad actuators side by side
 torso_inertia_kgm2 = 0.10  # BP2 Table S3 I0, placeholder until the real body exists
@@ -72,18 +72,18 @@ n_joints    = 12           # 4 legs x ab/ad + hip + knee. BP2 has ab/ad (its rew
 ratio       = 17.0         # with the fast winding: r15 19.44, r17 19.44 m/s (2D, 32.28 kg). 17 for torque headroom + normal hip height. old winding: r10 17.75, r11 17.94, r12 18.12
 gear_eff    = 0.9          # [M] single stage planetary
 motor_tau_peak = 10.6      # [V] TQ ILM-E85x30, peak at 20% off linear
-motor_w0_rpm   = 3762.0      # custom winding [M]: 100.8 V lands on the 7900 rpm mechanical cap [V]. star-parallel stock was 2572 at 48 V (5401 at 100.8)
+motor_w0_rpm   = 4514.3      # custom winding [R]: 84 V (20S full) lands on the 7900 rpm mechanical cap [V]. stock star-parallel 2572 at 48 V
 motor_v     = 48.0         # [V] datasheet rated voltage, no-load scales with V
-kt_nm_a     = 0.1053       # [R] stock star-parallel 0.154 x 2572/3762. ~100 A phase at 10.6 Nm, needs a 100+ A driver
-r_term_ohm  = 0.0454       # [R] stock 0.097 x (kt ratio)^2
+kt_nm_a     = 0.0877       # [R] stock 0.154 x 2572/4514. 10.6 Nm = 121 A linear, ~140 with saturation: right at the R70/100 peak
+r_term_ohm  = 0.0315       # [R] stock 0.097 x (kt ratio)^2
 motor_mass_kg = 0.822      # [V]
 v_min       = 15.0         # [M] driver
-v_max       = 110.0        # [M] needs a 100 V class FOC driver, plenty exist
+v_max       = 95.0         # [V] Elmo Gold Twitter R70/100: 95 V max, 85 nominal, 49.5 A RMS cont, 2x peak (~140 A amplitude), 22 g (43 with heatsink)
 mass_kg     = 1.45         # [M] motor 0.82 + planetary, housing, bearings, driver ~0.6
 rotor_inertia_kgm2 = 1.48e-4  # [V] TQ ILM-E series datasheet, 1.48 kg cm2. my guess was 1.5, close
 tau_rated   = 50.5         # [M] motor rated 3.3 Nm x 17 x 0.9
 
-[actuator_alt.ilm115]      # tested 19 dec: 16.06 m/s at 35.28 kg, loses to the fast-wound E85 (19.44). TQ ILM115x25 premium, delta-serial [V] datasheet Rev200: 12.68 Nm peak, 2400 rpm at 48 V, 1070 g, J 3.93 kg cm2
+[actuator_alt.ilm115]      # tested 19 dec on the old 100.8 V bus: 16.06 m/s at 35.28 kg, loses to the fast-wound E85 (19.44). TQ ILM115x25 premium, delta-serial [V] datasheet Rev200: 12.68 Nm peak, 2400 rpm at 48 V, 1070 g, J 3.93 kg cm2
 # mechanical speed cap not on the sheet. 115 OD, bigger housing
 motor_tau_peak = 12.68
 motor_w0_rpm   = 2400.0
@@ -94,7 +94,7 @@ mass_kg        = 1.70      # [M] 1.45 + motor delta 0.25, housing grows with OD 
 rotor_inertia_kgm2 = 3.93e-4
 
 [bus]
-v_oc        = 100.8        # 24S Molicel P50B full charge (4.2 V x 24). 86 V nominal
+v_oc        = 84.0         # 20S LiPo full (4.2 x 20). 11 V under the driver's 95 V max for regen, like HOUND (81 V on 100 V drives)
 r_pack_ohm  = 0.05         # [M] guess, P50B DCIR not looked up yet. 24S2P planned
 regen_max_a = 20.0         # cap below drive max, HOUND ran 81 V on 100 V drives
 
@@ -110,14 +110,14 @@ kp          = 240.0        # 3x Mac's trained 80, torque scale is ~3x. 80 sagged
 kd          = 6.0          # 3x Mac's 2
 
 [budget]                   # everything that isn't a leg link or actuator. [M] until real parts exist
-cells_series    = 24       # Molicel P50B, 100.8 V full
+cells_series    = 20       # 20S: driver max is 95 V, 24S full is 100.8
 cells_parallel  = 2        # 2D stride at 14.2 m/s pulls 10.65 kW peak, 1.46 kW mean, ~123 A at 86 V. 2P for the peaks + less sag
 # was Molicel P50B 24S2P (3.96 kg, 0.86 kWh). a sprint needs ~12 Wh, its power not energy. so racing LiPo: 8 x Tattu R-Line 6S 1300 120C, 4S of packs x 2P
 cell_mass_kg    = 0.0347   # [V] Tattu R-Line V3 6S 1300 = 208 g / 6 cells (vendor, +-20 g)
 cell_wh         = 4.81     # 1.3 Ah x 3.7 V
 cell_cont_a     = 52.0     # [M] vendor says 120C = 156 A, hobby C is inflated, take a third. peak 123 A is a few ms per stride
-module_s        = 6        # cells per pack
-module_m        = [0.075, 0.038, 0.038]  # [V] R-Line V3 6S 1300 box
+module_s        = 5        # [M] 5S 1300 packs, mass per cell same as the 6S R-Line
+module_m        = [0.075, 0.038, 0.032]  # [M] 5S 1300 box, 6S R-Line is 75x38x38 [V], one cell thinner
 pack_extra_kg   = 0.30     # [M] series/parallel harness, case, fuse. no BMS in hobby packs, balance on the charger
 electronics_kg  = 1.00     # [M] compute, IMU, CAN, power board. drivers count in actuator mass_kg
 wiring_kg       = 0.80     # [M] 100 V harness to 12 joints

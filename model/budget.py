@@ -42,7 +42,7 @@ def main():
     abad = 2 * b["act_len_m"] + 0.015                    # two actuators + thigh hub half width
     mods, (ml, mw, mh) = cells // b["module_s"], b["module_m"]  # 6S packs lying in a row along the body
     print(f"packaging: hip_y {hip_y:.3f} m, abad_offset {abad:.3f} m, torso >= {2 * (hip_y + b['act_od_m'] / 2):.2f} m wide, "
-          f"leg planes {2 * (hip_y + abad):.2f} m apart, pack {mods} x 6S modules, 2 wide = {mods / 2 * ml:.3f} x {2 * mw:.3f} x {mh} m")
+          f"leg planes {2 * (hip_y + abad):.2f} m apart, pack {mods} x {b['module_s']}S modules, 2 wide = {mods / 2 * ml:.3f} x {2 * mw:.3f} x {mh} m")
     if abs(total - c["body"]["mass_kg"]) > 0.5:
         print(f"!! [body] mass_kg is off by {total - c['body']['mass_kg']:+.2f} kg, update it")
 

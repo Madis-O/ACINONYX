@@ -38,7 +38,11 @@ def jobs():
         cmd = " ".join(p.info["cmdline"] or [])
         if "Project cunt" in cmd and any(j in cmd for j in JOBS) and "guard.py" not in cmd:
             me.append(p)
-    return me
+            try:   # venv python is a launcher, the real interpreter is its child and doesn't say Project cunt
+                me += p.children(recursive=True)
+            except psutil.Error:
+                pass
+    return list({p.pid: p for p in me}.values())
 
 
 def blackout_up():

@@ -30,6 +30,7 @@ r = tk.Tk()
 r.attributes("-fullscreen", True)
 r.attributes("-topmost", True)
 r.configure(bg="black", cursor="none")
+r.focus_force()   # started from a terminal the terminal keeps the keyboard, grab it so a key press closes this
 # ASUS Pixel Refresh is a Windows screen saver, and keep-awake doesn't stop screen savers. Windows asks the front window first
 # (WM_SYSCOMMAND SC_SCREENSAVE), so while this black window is up it says no. hidden or closed = Pixel Refresh runs like normal
 WNDPROC = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_ssize_t)

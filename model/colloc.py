@@ -223,11 +223,11 @@ def main():
     OUT.mkdir(exist_ok=True)
     opts = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
     args = [a for a in sys.argv[1:] if "=" not in a]
-    bad = set(opts) - {"r", "thigh", "lower"}
+    bad = set(opts) - {"r", "thigh", "lower", "hipx"}
     if bad:
-        raise SystemExit(f"unknown option(s) {bad}, know r= thigh= lower=")
+        raise SystemExit(f"unknown option(s) {bad}, know r= thigh= lower= hipx=")
     RATIO = float(opts["r"]) if "r" in opts else None
-    LEGS.update({k: float(opts[k]) for k in ("thigh", "lower") if k in opts})
+    LEGS.update({k: float(opts[k]) for k in ("thigh", "lower", "hipx") if k in opts})
     if LEGS:   # height guess follows the leg, same 0.86 of full reach as the default 0.60 / 0.70
         p = sagittal.load_cfg("acx", RATIO, **LEGS)
         Y0 = 0.857 * (p["L1"] + p["L2"] + p["Ls0"] + p["L3"])

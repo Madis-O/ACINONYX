@@ -98,3 +98,13 @@ substeps    = 2            # Mac: actuator updates every 2 ms
 policy_hz   = 50           # Mac. test 100 Hz if it chokes
 kp          = 240.0        # 3x Mac's trained 80, torque scale is ~3x. 80 sagged 11 cm in the stand check, 240 holds 0.536 m
 kd          = 6.0          # 3x Mac's 2
+
+[budget]                   # everything that isn't a leg link or actuator. [M] until real parts exist
+cells_series    = 24       # Molicel P50B, 100.8 V full
+cells_parallel  = 2
+cell_mass_kg    = 0.070    # [V] molicel.com
+pack_extra_kg   = 0.60     # [M] BMS, case, busbars
+electronics_kg  = 1.00     # [M] compute, IMU, CAN, power board. drivers count in actuator mass_kg
+wiring_kg       = 0.80     # [M] 100 V harness to 12 joints
+frame_kg        = 3.00     # [M] 7075 frame, Hephaestus replaces this
+belt_kg         = 0.10     # [M] knee belt + pulleys per leg

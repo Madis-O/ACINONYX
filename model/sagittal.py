@@ -24,12 +24,16 @@ def u(a):
 ROBOTS = ("bp2", "acx")
 
 
-def load_cfg(robot="bp2", ratio=None, thigh=None, lower=None, hipx=None, family=None):
+def load_cfg(robot="bp2", ratio=None, thigh=None, lower=None, hipx=None, family=None, act=None):
     """bp2 = the calibration copy as is. acx = our robot at full weight: each 2D limb is a diagonal PAIR of real legs,
     so limb mass, inertia, spring, rotor and motor torque all x2, torso gets the rest of [body] mass_kg"""
     if not CFG.exists():
         raise SystemExit(f"no config at {CFG}")
     c = tomllib.loads(CFG.read_text())
+    if act:   # motor variant from [actuator_alt.<name>], laid over [actuator]
+        if act not in c.get("actuator_alt", {}):
+            raise SystemExit(f"no [actuator_alt.{act}] in acinonyx.toml")
+        c["actuator"] = {**c["actuator"], **c["actuator_alt"][act]}
     p = dict(c["bp2_sag"])
     if robot == "bp2":
         return p

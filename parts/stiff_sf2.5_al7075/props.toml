@@ -1,0 +1,70 @@
+# props.toml  stiff_sf2.5_al7075: Al 7075-T6 machined, loads x2.5
+# mass + inertia from the STL triangles (parts/props.py), stress from the CalculiX solid-only verify. spec frame, mm. inertia about the part's own top joint axis.
+# sf_vs_yield is on top of the load factor already in the spec. heph ran with cwd = HEPHAESTUS.
+
+[thigh]
+status = "ok"
+mass_kg = 0.9955
+volume_cm3 = 354.26
+com_mm = [253.4, 64.2, 26.3]
+i_hip_kgm2 = 0.070870   # about z through x 44, y 56
+ccx_max_vm_mpa = 238.5
+sf_vs_yield = 2.11   # yield 503 MPa, loads already x2.5
+ccx_disp_gap_pct = 0.23
+volume_fraction = 0.119
+voxel_mm = 4.0
+run_time_s = 422
+spec = "specs/stiff_sf2.5_al7075/thigh.toml"
+stl = "out/parts/stiff_sf2.5_al7075/thigh.stl"
+heph_cmd = "timeout 5400 .venv/Scripts/heph.exe run ../ACINONYX/specs/stiff_sf2.5_al7075/thigh.toml --skip-gate --threads 4 --json"
+note = "first go. load band is 8 wide per cheek here, the Ti ones use 4 (print reasons)"
+
+[thigh_3mm]
+status = "ok"
+mass_kg = 0.8477
+volume_cm3 = 301.69
+com_mm = [247.4, 64.9, 26.6]
+i_hip_kgm2 = 0.057492   # about z through x 45, y 57
+ccx_max_vm_mpa = 326.2
+sf_vs_yield = 1.54   # yield 503 MPa, loads already x2.5
+ccx_disp_gap_pct = 0.19
+volume_fraction = 0.100
+voxel_mm = 3.0
+run_time_s = 1683
+spec = "specs/stiff_sf2.5_al7075/thigh_3mm.toml"
+stl = "out/parts/stiff_sf2.5_al7075/thigh_3mm.stl"
+heph_cmd = "timeout 5400 .venv/Scripts/heph.exe run ../ACINONYX/specs/stiff_sf2.5_al7075/thigh_3mm.toml --skip-gate --threads 4 --json"
+note = "3 mm refine, vf 0.10, first go. 28 min, mostly waiting on the temp guard"
+
+[shank]
+status = "ok"
+mass_kg = 0.2288
+volume_cm3 = 81.43
+com_mm = [135.7, 24.6, 12.0]
+i_knee_kgm2 = 0.005302   # about z through x 20, y 24
+ccx_max_vm_mpa = 339.9
+sf_vs_yield = 1.48   # yield 503 MPa, loads already x2.5
+ccx_disp_gap_pct = 0.03
+volume_fraction = 0.256
+voxel_mm = 4.0
+run_time_s = 25
+spec = "specs/stiff_sf2.5_al7075/shank.toml"
+stl = "out/parts/stiff_sf2.5_al7075/shank.stl"
+heph_cmd = "timeout 5400 .venv/Scripts/heph.exe run ../ACINONYX/specs/stiff_sf2.5_al7075/shank.toml --skip-gate --threads 4 --json"
+note = "vf 0.22 left 2.9% loose voxels (limit 2%), 0.26 passes"
+
+[shank_3mm]
+status = "ok"
+mass_kg = 0.1954
+volume_cm3 = 69.52
+com_mm = [131.3, 24.6, 12.0]
+i_knee_kgm2 = 0.004249   # about z through x 20, y 24
+ccx_max_vm_mpa = 297.3
+sf_vs_yield = 1.69   # yield 503 MPa, loads already x2.5
+ccx_disp_gap_pct = 0.21
+volume_fraction = 0.219
+voxel_mm = 3.0
+run_time_s = 76
+spec = "specs/stiff_sf2.5_al7075/shank_3mm.toml"
+stl = "out/parts/stiff_sf2.5_al7075/shank_3mm.stl"
+heph_cmd = "timeout 5400 .venv/Scripts/heph.exe run ../ACINONYX/specs/stiff_sf2.5_al7075/shank_3mm.toml --skip-gate --threads 4 --json"

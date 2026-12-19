@@ -1,0 +1,69 @@
+# props.toml  std_sf2.0_ti64: Ti-6Al-4V printed, loads x2.0
+# mass + inertia from the STL triangles (parts/props.py), stress from the CalculiX solid-only verify. spec frame, mm. inertia about the part's own top joint axis.
+# sf_vs_yield is on top of the load factor already in the spec. heph ran with cwd = HEPHAESTUS.
+
+[thigh]
+status = "ok"
+mass_kg = 1.5684
+volume_cm3 = 354.04
+com_mm = [258.6, 61.3, 26.1]
+i_hip_kgm2 = 0.111243   # about z through x 44, y 56
+ccx_max_vm_mpa = 195.5
+sf_vs_yield = 4.50   # yield 880 MPa, loads already x2.0
+ccx_disp_gap_pct = 5.99
+volume_fraction = 0.119
+voxel_mm = 4.0
+run_time_s = 389
+spec = "specs/std_sf2.0_ti64/thigh.toml"
+stl = "out/parts/std_sf2.0_ti64/thigh.stl"
+heph_cmd = "timeout 5400 .venv/Scripts/heph.exe run ../ACINONYX/specs/std_sf2.0_ti64/thigh.toml --skip-gate --threads 4 --json"
+note = "vf 0.10 failed twice (overhang audit on the forced-solid flange, then 2.3% loose voxels, limit is 2%), 0.12 failed once more on 3 forced voxels at the knee bore. 0.12 + print foot/arch + load band on the outer layer passes"
+
+[thigh_3mm]
+status = "ok"
+mass_kg = 1.3336
+volume_cm3 = 301.04
+com_mm = [259.9, 62.0, 25.9]
+i_hip_kgm2 = 0.095486   # about z through x 45, y 57
+ccx_max_vm_mpa = 283.5
+sf_vs_yield = 3.10   # yield 880 MPa, loads already x2.0
+ccx_disp_gap_pct = 6.18
+volume_fraction = 0.100
+voxel_mm = 3.0
+run_time_s = 986
+spec = "specs/std_sf2.0_ti64/thigh_3mm.toml"
+stl = "out/parts/std_sf2.0_ti64/thigh_3mm.stl"
+heph_cmd = "timeout 5400 .venv/Scripts/heph.exe run ../ACINONYX/specs/std_sf2.0_ti64/thigh_3mm.toml --skip-gate --threads 4 --json"
+note = "3 mm refine, vf 0.10, first go"
+
+[shank]
+status = "ok"
+mass_kg = 0.3099
+volume_cm3 = 69.95
+com_mm = [138.7, 26.7, 11.2]
+i_knee_kgm2 = 0.007598   # about z through x 20, y 24
+ccx_max_vm_mpa = 311.7
+sf_vs_yield = 2.82   # yield 880 MPa, loads already x2.0
+ccx_disp_gap_pct = 0.43
+volume_fraction = 0.220
+voxel_mm = 4.0
+run_time_s = 31
+spec = "specs/std_sf2.0_ti64/shank.toml"
+stl = "out/parts/std_sf2.0_ti64/shank.stl"
+heph_cmd = "timeout 5400 .venv/Scripts/heph.exe run ../ACINONYX/specs/std_sf2.0_ti64/shank.toml --skip-gate --threads 4 --json"
+
+[shank_3mm]
+status = "ok"
+mass_kg = 0.2675
+volume_cm3 = 60.39
+com_mm = [134.2, 25.4, 11.9]
+i_knee_kgm2 = 0.006190   # about z through x 20, y 24
+ccx_max_vm_mpa = 312.8
+sf_vs_yield = 2.81   # yield 880 MPa, loads already x2.0
+ccx_disp_gap_pct = 3.67
+volume_fraction = 0.190
+voxel_mm = 3.0
+run_time_s = 61
+spec = "specs/std_sf2.0_ti64/shank_3mm.toml"
+stl = "out/parts/std_sf2.0_ti64/shank_3mm.stl"
+heph_cmd = "timeout 5400 .venv/Scripts/heph.exe run ../ACINONYX/specs/std_sf2.0_ti64/shank_3mm.toml --skip-gate --threads 4 --json"

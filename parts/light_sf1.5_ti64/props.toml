@@ -1,0 +1,66 @@
+# props.toml  light_sf1.5_ti64: Ti-6Al-4V printed, loads x1.5
+# mass + inertia from the STL triangles (parts/props.py), stress from the CalculiX solid-only verify. spec frame, mm. inertia about the part's own top joint axis.
+# sf_vs_yield is on top of the load factor already in the spec. heph ran with cwd = HEPHAESTUS.
+
+[thigh]
+status = "ok"
+mass_kg = 1.2801
+volume_cm3 = 288.97
+com_mm = [262.0, 63.1, 27.3]
+i_hip_kgm2 = 0.094638   # about z through x 44, y 56
+ccx_max_vm_mpa = 226.4
+sf_vs_yield = 3.89   # yield 880 MPa, loads already x1.5
+ccx_disp_gap_pct = 3.87
+volume_fraction = 0.097
+voxel_mm = 4.0
+run_time_s = 697
+spec = "specs/light_sf1.5_ti64/thigh.toml"
+stl = "out/parts/light_sf1.5_ti64/thigh.stl"
+heph_cmd = "timeout 5400 .venv/Scripts/heph.exe run ../ACINONYX/specs/light_sf1.5_ti64/thigh.toml --skip-gate --threads 4 --json"
+note = "vf 0.06 died twice first (never went solid, solver gave up). 0.10 is about the 4 mm floor, lower just makes loose one-voxel diagonals. the SF is nowhere near the limit, the voxel size is"
+
+[thigh_3mm]
+status = "failed"
+mass_kg = "n/a  # 3 mm at vf 0.08 failed twice: overhang audit on 4 forced-solid voxels under the knee seats, then the final solve on the finished design would not converge (too thin). stopped"
+volume_cm3 = "n/a  # 3 mm at vf 0.08 failed twice: overhang audit on 4 forced-solid voxels under the knee seats, then the final solve on the finished design would not converge (too thin). stopped"
+com_mm = "n/a  # 3 mm at vf 0.08 failed twice: overhang audit on 4 forced-solid voxels under the knee seats, then the final solve on the finished design would not converge (too thin). stopped"
+i_hip_kgm2 = "n/a  # 3 mm at vf 0.08 failed twice: overhang audit on 4 forced-solid voxels under the knee seats, then the final solve on the finished design would not converge (too thin). stopped"
+ccx_max_vm_mpa = "n/a  # 3 mm at vf 0.08 failed twice: overhang audit on 4 forced-solid voxels under the knee seats, then the final solve on the finished design would not converge (too thin). stopped"
+sf_vs_yield = "n/a  # 3 mm at vf 0.08 failed twice: overhang audit on 4 forced-solid voxels under the knee seats, then the final solve on the finished design would not converge (too thin). stopped"
+spec = "specs/light_sf1.5_ti64/thigh_3mm.toml"
+heph_cmd = "timeout 5400 .venv/Scripts/heph.exe run ../ACINONYX/specs/light_sf1.5_ti64/thigh_3mm.toml --skip-gate --threads 4 --json"
+note = "std thigh_3mm at vf 0.10 is the same shape this spec would give at 0.10 (loads are normalized), stress just scales x0.75"
+
+[shank]
+status = "ok"
+mass_kg = 0.2800
+volume_cm3 = 63.20
+com_mm = [143.4, 26.9, 11.5]
+i_knee_kgm2 = 0.007324   # about z through x 20, y 24
+ccx_max_vm_mpa = 288.4
+sf_vs_yield = 3.05   # yield 880 MPa, loads already x1.5
+ccx_disp_gap_pct = 0.48
+volume_fraction = 0.199
+voxel_mm = 4.0
+run_time_s = 36
+spec = "specs/light_sf1.5_ti64/shank.toml"
+stl = "out/parts/light_sf1.5_ti64/shank.stl"
+heph_cmd = "timeout 5400 .venv/Scripts/heph.exe run ../ACINONYX/specs/light_sf1.5_ti64/shank.toml --skip-gate --threads 4 --json"
+note = "first two tries died on iteration 2: vf too close to the forced-solid rings, MMA threw the rest out. box went 72 -> 48 tall, socket 80 -> 60 deep, vf 0.20"
+
+[shank_3mm]
+status = "ok"
+mass_kg = 0.2387
+volume_cm3 = 53.89
+com_mm = [138.4, 26.6, 11.3]
+i_knee_kgm2 = 0.005853   # about z through x 20, y 24
+ccx_max_vm_mpa = 336.7
+sf_vs_yield = 2.61   # yield 880 MPa, loads already x1.5
+ccx_disp_gap_pct = 1.63
+volume_fraction = 0.169
+voxel_mm = 3.0
+run_time_s = 63
+spec = "specs/light_sf1.5_ti64/shank_3mm.toml"
+stl = "out/parts/light_sf1.5_ti64/shank_3mm.stl"
+heph_cmd = "timeout 5400 .venv/Scripts/heph.exe run ../ACINONYX/specs/light_sf1.5_ti64/shank_3mm.toml --skip-gate --threads 4 --json"
+note = "3 mm refine of the same spec. 0.15 died the same way first, 0.17 holds"

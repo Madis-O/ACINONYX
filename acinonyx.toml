@@ -69,7 +69,9 @@ knee_drive    = "belt from a hip-mounted motor"   # [R] keep leg inertia low (MI
 # old pick was RS04 (120 Nm, 20.9 rad/s at 48 V, 1.42 kg, 15-60 V), dropped 2026-12-19: 784 W per joint and stuck at 60 V
 name        = "ILM-E85x30 + planetary"
 n_joints    = 12           # 4 legs x ab/ad + hip + knee. BP2 has ab/ad (its reward damps it when running straight) [V]
-ratio       = 17.0         # with the fast winding: r15 19.44, r17 19.44 m/s (2D, 32.28 kg). 17 for torque headroom + normal hip height. old winding: r10 17.75, r11 17.94, r12 18.12
+ratio       = 12.0         # one planetary stage, every joint. 3 planets fit at 12 [R]. gearbox round 19 dec (2D, 32 kg, 84 V): single12 19.81, single12+knee belt 19.44, twostage17 18.12, single10+belt 17.75 m/s
+knee_belt   = 1.42         # knee belt already exists (motor at the hip), bigger knee pulley = knee 17:1. same speed as plain 12 (inside noise) but knee at its limit 2-21% of the stride not ~50%, current is right at the driver peak
+knee_belt_eff = 0.97       # [R] toothed belt ~95-98%
 gear_eff    = 0.9          # [M] single stage planetary
 motor_tau_peak = 10.6      # [V] TQ ILM-E85x30, peak at 20% off linear
 motor_w0_rpm   = 4514.3      # custom winding [R]: 84 V (20S full) lands on the 7900 rpm mechanical cap [V]. stock star-parallel 2572 at 48 V
@@ -81,7 +83,7 @@ v_min       = 15.0         # [M] driver
 v_max       = 95.0         # [V] Elmo Gold Twitter R70/100: 95 V max, 85 nominal, 49.5 A RMS cont, 2x peak (~140 A amplitude), 22 g (43 with heatsink)
 mass_kg     = 1.45         # [M] motor 0.82 + planetary, housing, bearings, driver ~0.6
 rotor_inertia_kgm2 = 1.48e-4  # [V] TQ ILM-E series datasheet, 1.48 kg cm2. my guess was 1.5, close
-tau_rated   = 50.5         # [M] motor rated 3.3 Nm x 17 x 0.9
+tau_rated   = 35.6         # [M] motor rated 3.3 Nm x 12 x 0.9, knee x1.42 x 0.97 on top
 
 [actuator_alt.ilm115]      # tested 19 dec on the old 100.8 V bus: 16.06 m/s at 35.28 kg, loses to the fast-wound E85 (19.44). TQ ILM115x25 premium, delta-serial [V] datasheet Rev200: 12.68 Nm peak, 2400 rpm at 48 V, 1070 g, J 3.93 kg cm2
 # mechanical speed cap not on the sheet. 115 OD, bigger housing
@@ -92,6 +94,21 @@ r_term_ohm     = 0.047
 motor_mass_kg  = 1.07
 mass_kg        = 1.70      # [M] 1.45 + motor delta 0.25, housing grows with OD too, so optimistic
 rotor_inertia_kgm2 = 3.93e-4
+
+[actuator_alt.single12]    # tested 19 dec: 19.81 m/s. one planetary stage 12:1 on every joint, no extra knee reduction. 3 planets fit at 12 [R, sun 12 / planet 60 / ring 132 teeth]
+ratio = 12.0
+knee_belt = 1.0
+
+[actuator_alt.single10_belt]  # tested 19 dec: 17.75 m/s. 10:1 stage + 1.7 knee belt = 17 at the knee (Mini Cheetah does a belt step at the knee [R, from memory])
+ratio = 10.0
+knee_belt = 1.7
+knee_belt_eff = 0.97
+
+[actuator_alt.twostage17]  # tested 19 dec: 18.12 m/s at 34.4 kg. two planetary stages 17:1 everywhere
+ratio = 17.0
+knee_belt = 1.0
+gear_eff = 0.81            # [R] two meshes at ~0.9 each
+mass_kg = 1.65             # [M] +0.2 kg for the second stage and a longer housing
 
 [bus]
 v_oc        = 84.0         # 20S LiPo full (4.2 x 20). 11 V under the driver's 95 V max for regen, like HOUND (81 V on 100 V drives)

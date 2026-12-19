@@ -192,7 +192,7 @@ def report(r):
     hi = np.minimum(cap, p["tau_max"] * (1 - w / p["w_max"])) if trap else np.full_like(w, cap)
     for i, n in enumerate(["hip_F", "knee_F", "hip_H", "knee_H"]):
         print(f"  {n:7s} peak |tau| {np.abs(tau[i]).max():6.1f} Nm, peak |w| {np.abs(w[i]).max():5.1f} rad/s, "
-              f"at limit {100 * np.mean(np.isclose(tau[i], hi[i], atol=1.0) | (tau[i] < -cap + 1)):4.0f}% of nodes")
+              f"at limit {100 * np.mean(np.isclose(tau[i], hi[i], atol=1.0) | (tau[i] < -np.ravel(np.broadcast_to(cap, (4, 1)))[i] + 1)):4.0f}% of nodes")
 
     # decomposition at both hips: M_ii qdd_i (own) vs sum_j M_ij qdd_j (coupling)
     rows, ts = [], []

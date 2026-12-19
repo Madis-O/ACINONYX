@@ -40,6 +40,7 @@ def load_cfg(robot="bp2", ratio=None, thigh=None, lower=None, hipx=None, family=
     if robot != "acx":
         raise SystemExit(f"robot must be one of {ROBOTS}, got {robot!r}")
     leg, a, bus, body = c["leg"], motor.derive(c["actuator"], ratio), c["bus"], c["body"]
+    kb, eb = a.get("knee_belt", 1.0), a.get("knee_belt_eff", 1.0)   # knee gets extra reduction in its belt (Mini Cheetah style)
     PAIR = 2
     m_leg = leg["thigh_mass_kg"] + leg["shank_mass_kg"] + leg["toe_mass_kg"]
     m0 = body["mass_kg"] - 4 * m_leg
@@ -53,9 +54,10 @@ def load_cfg(robot="bp2", ratio=None, thigh=None, lower=None, hipx=None, family=
              m1=PAIR * leg["thigh_mass_kg"], m2=PAIR * leg["shank_mass_kg"], m3=PAIR * leg["toe_mass_kg"],
              I1=PAIR * p["I1"], I2=PAIR * p["I2"], I3=PAIR * p["I3"],   # [M] link inertias still BP2's until Hephaestus gives real ones
              kp=PAIR * leg["spring_k_nm"], kd=PAIR * leg["spring_c_nsm"], mu=c["contact"]["mu"],
-             r1=a["ratio"], r2=a["ratio"], Im=PAIR * a["rotor_inertia_kgm2"],
-             tau_max=PAIR * a["tau_peak"],     # two motors per 2D joint. report torques are pair torques, /2 per motor
-             w_max=motor.w0(a, bus["v_oc"]),
+             r1=a["ratio"], r2=a["ratio"] * kb, Im=PAIR * a["rotor_inertia_kgm2"],
+             # two motors per 2D joint. report torques are pair torques, /2 per motor. per joint: hip_F knee_F hip_H knee_H
+             tau_max=PAIR * a["tau_peak"] * np.array([[1.0], [kb * eb], [1.0], [kb * eb]]),
+             w_max=motor.w0(a, bus["v_oc"]) * np.array([[1.0], [1 / kb], [1.0], [1 / kb]]),
              torque_curve="trapezoid", pair=PAIR)
     if hipx:   # body length sweep: hips at +-hipx, box 10 cm past each hip, same torso mass [M]
         L = 2 * hipx + 0.10

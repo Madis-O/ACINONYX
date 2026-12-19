@@ -68,3 +68,22 @@ run_time_s = 76
 spec = "specs/stiff_sf2.5_al7075/shank_3mm.toml"
 stl = "out/parts/stiff_sf2.5_al7075/shank_3mm.stl"
 heph_cmd = "timeout 5400 .venv/Scripts/heph.exe run ../ACINONYX/specs/stiff_sf2.5_al7075/shank_3mm.toml --skip-gate --threads 4 --json"
+
+[frame]
+# FAILED, 10 starts, no frame got through the verify. numbers below are from the saved density field of the 6 mm vf 0.08 design (voxels > 0.5, biggest piece), not from an STL.
+# frame box 720 x 240 x 120, spec frame mm: x along the body, y sideways, z up. inertia about the box centre [360, 120, 60].
+status = "failed"
+mass_kg = 4.836          # voxel count x 2810, NOT verified, and over the 3.0 kg budget
+volume_cm3 = 1721.1      # voxel count
+com_mm = [360.0, 120.0, 61.3]
+i_pitch_kgm2 = 0.2517    # about y through the box centre, from the voxels. props.py only does a z axis
+ccx_max_vm_mpa = "n/a  # CalculiX never got a design it accepted. heph died in its own last tight solve before it (mgcg + amg both gave up)"
+sf_vs_yield = "n/a  # no stress number"
+ccx_disp_gap_pct = "n/a  # the one time CalculiX ran (vf 0.10, beta 8) the gap was 29.97%, grey skin, verify refused it"
+volume_fraction = 0.08
+voxel_mm = 6.0           # 4 mm is what was asked, the 4 mm runs never finished
+run_time_s = 414         # SIMP 120 its + the solve that died
+spec = "specs/stiff_sf2.5_al7075/frame.toml"
+stl = "n/a  # no export, design is in out/parts/stiff_sf2.5_al7075/frame_6mm_vf08_rho.npy (120 x 40 x 20, fortran order)"
+heph_cmd = "timeout 840 .venv/Scripts/heph.exe run ../ACINONYX/specs/stiff_sf2.5_al7075/frame.toml --skip-gate --threads 4 --json"
+note = "4 mm vf 0.05: mma wiped the load path on iter 3. oc got to beta 16 twice, then mgcg gave up and amg took 9 min per iter, stopped by hand. 6 mm vf 0.05: 18.7% of the solid cut loose. 6 mm vf 0.08 and 0.10: final rtol 1e-7 solve never converges. frame_4mm.toml and frame_6mm_vf10.toml are the other tries, logs are out/parts/stiff_sf2.5_al7075/frame_try*.log"

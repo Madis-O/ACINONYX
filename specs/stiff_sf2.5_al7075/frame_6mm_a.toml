@@ -1,0 +1,365 @@
+# stiff_sf2.5_al7075 frame  Acinonyx body frame, milled 7075, loads x2.5
+# 4 ab/ad mounts, battery bay in the middle, diagonal trot stance twists it. lightest that still verifies
+# x = along the body (rear end 0, nose 720, hip planes at 10 and 710 = 0.70 apart), y = sideways (left is +, centre 120), z = up (floor 0).
+# box is 720 long not 800: the frame stops at the support rings, the ab/ad links + hip modules hang off the ends and swing outboard of y 0 / 240. [M]
+# actuators: axis along x at y 60 / 180, z 60, r 50 x 60 long [M] (64 here, voxels). flange ring r 30..42 on the inboard end, support ring r 50..58 around the nose [M]
+# leg load comes in at the hip plane. the ring only takes radial force, the flange takes the rest + the ab/ad torque, so pitch and yaw moments turn into a couple over the 64 between em. [M]
+# moments from a 0.58 hip height and 0.135 sideways offset. every force and moment below already x2.5.
+# same topology question for all 3 families (compliance doesn't care about load scale), so the families walk the volume fraction down instead.
+
+[meta]
+name = "acx-frame-stiff"
+
+[design_space]
+length_mm = 720.0
+height_mm = 240.0
+width_mm = 120.0
+voxel_mm = 6.0
+
+[material]
+name = "Al7075-T6"
+E_mpa = 71700.0
+nu = 0.33
+yield_mpa = 503.0
+
+# body is free in real life, so hold it under the battery where the mass sits and let the legs push against that. same trick as Mac's body
+[boundary]
+fixed_face = "z_min"
+box_min_mm = [280.0, 100.0, 0.0]
+box_max_mm = [440.0, 140.0, 0.0]
+
+# diagonal_A: FL + RR at peak ground force, the flying trot stance
+
+[[loads]]
+name = "fl_ring_diagonal_A"
+group = "diagonal_A"
+region = "bore"
+center_mm = [714.0, 180.0, 60.0]
+axis = "x"
+radius_mm = 50.0
+spans_mm = [[708.0, 720.0]]
+force_n = [0.0, -680.3, 4755.5]
+
+[[loads]]
+name = "fl_flange_diagonal_A"
+group = "diagonal_A"
+region = "bore"
+center_mm = [650.0, 180.0, 60.0]
+axis = "x"
+radius_mm = 30.0
+spans_mm = [[644.0, 656.0]]
+force_n = [322.5, 680.3, -2800.5]
+moment_nm = [263.9, 0.0, 0.0]
+
+[[loads]]
+name = "rr_ring_diagonal_A"
+group = "diagonal_A"
+region = "bore"
+center_mm = [6.0, 60.0, 60.0]
+axis = "x"
+radius_mm = 50.0
+spans_mm = [[0.0, 12.0]]
+force_n = [0.0, -680.3, -1089.8]
+
+[[loads]]
+name = "rr_flange_diagonal_A"
+group = "diagonal_A"
+region = "bore"
+center_mm = [70.0, 60.0, 60.0]
+axis = "x"
+radius_mm = 30.0
+spans_mm = [[64.0, 76.0]]
+force_n = [322.5, 680.3, 3044.8]
+moment_nm = [-263.9, 0.0, 0.0]
+
+# diagonal_B: FR + RL, the other half of the stride
+
+[[loads]]
+name = "fr_ring_diagonal_B"
+group = "diagonal_B"
+region = "bore"
+center_mm = [714.0, 60.0, 60.0]
+axis = "x"
+radius_mm = 50.0
+spans_mm = [[708.0, 720.0]]
+force_n = [0.0, 680.3, 4755.5]
+
+[[loads]]
+name = "fr_flange_diagonal_B"
+group = "diagonal_B"
+region = "bore"
+center_mm = [650.0, 60.0, 60.0]
+axis = "x"
+radius_mm = 30.0
+spans_mm = [[644.0, 656.0]]
+force_n = [322.5, -680.3, -2800.5]
+moment_nm = [-263.9, 0.0, 0.0]
+
+[[loads]]
+name = "rl_ring_diagonal_B"
+group = "diagonal_B"
+region = "bore"
+center_mm = [6.0, 180.0, 60.0]
+axis = "x"
+radius_mm = 50.0
+spans_mm = [[0.0, 12.0]]
+force_n = [0.0, 680.3, -1089.8]
+
+[[loads]]
+name = "rl_flange_diagonal_B"
+group = "diagonal_B"
+region = "bore"
+center_mm = [70.0, 180.0, 60.0]
+axis = "x"
+radius_mm = 30.0
+spans_mm = [[64.0, 76.0]]
+force_n = [322.5, -680.3, 3044.8]
+moment_nm = [263.9, 0.0, 0.0]
+
+# lateral: FL + RR at peak + 0.3 x vertical sideways [M], both pushed toward +y. roll moment capped at the 114.5 Nm the ab/ad can hold [M]
+
+[[loads]]
+name = "fl_ring_lateral"
+group = "lateral"
+region = "bore"
+center_mm = [714.0, 180.0, 60.0]
+axis = "x"
+radius_mm = 50.0
+spans_mm = [[708.0, 720.0]]
+force_n = [0.0, -130.4, 4755.5]
+
+[[loads]]
+name = "fl_flange_lateral"
+group = "lateral"
+region = "bore"
+center_mm = [650.0, 180.0, 60.0]
+axis = "x"
+radius_mm = 30.0
+spans_mm = [[644.0, 656.0]]
+force_n = [322.5, 716.9, -2800.5]
+moment_nm = [286.2, 0.0, 0.0]
+
+[[loads]]
+name = "rr_ring_lateral"
+group = "lateral"
+region = "bore"
+center_mm = [6.0, 60.0, 60.0]
+axis = "x"
+radius_mm = 50.0
+spans_mm = [[0.0, 12.0]]
+force_n = [0.0, -130.4, -1089.8]
+
+[[loads]]
+name = "rr_flange_lateral"
+group = "lateral"
+region = "bore"
+center_mm = [70.0, 60.0, 60.0]
+axis = "x"
+radius_mm = 30.0
+spans_mm = [[64.0, 76.0]]
+force_n = [322.5, 716.9, 3044.8]
+moment_nm = [76.2, 0.0, 0.0]
+
+# abad_kick: legs in the air, FL kicks +114.5 Nm and RR -114.5 Nm about x [M]. the force is just the hanging leg, ~4.5 kg [M]
+
+[[loads]]
+name = "fl_flange_abad_kick"
+group = "abad_kick"
+region = "bore"
+center_mm = [650.0, 180.0, 60.0]
+axis = "x"
+radius_mm = 30.0
+spans_mm = [[644.0, 656.0]]
+force_n = [0.0, 0.0, -110.0]
+moment_nm = [286.2, 0.0, 0.0]
+
+[[loads]]
+name = "rr_flange_abad_kick"
+group = "abad_kick"
+region = "bore"
+center_mm = [70.0, 60.0, 60.0]
+axis = "x"
+radius_mm = 30.0
+spans_mm = [[64.0, 76.0]]
+force_n = [0.0, 0.0, -110.0]
+moment_nm = [-286.2, 0.0, 0.0]
+
+# 24S2P pack 84 x 252 x 70, 2 mm air around it [M], sits on the tray floor
+[[keep_out]]
+name = "battery_bay"
+shape = "box"
+min_mm = [232.0, 76.0, 4.0]
+max_mm = [488.0, 164.0, 76.0]
+
+# electronics 120 x 80 x 40 [M], on top of the pack so the mass stays in the middle and the ends stay free for structure [M]
+[[keep_out]]
+name = "electronics_bay"
+shape = "box"
+min_mm = [300.0, 80.0, 76.0]
+max_mm = [420.0, 160.0, 120.0]
+
+# 4 mm tray floor under the pack [M]
+[[keep_in]]
+name = "battery_tray"
+shape = "box"
+min_mm = [232.0, 76.0, 0.0]
+max_mm = [488.0, 164.0, 4.0]
+
+[[keep_out]]
+name = "fl_actuator"
+shape = "cylinder"
+center_mm = [688.0, 180.0, 60.0]
+axis = "x"
+radius_mm = 50.0
+length_mm = 64.0
+
+[[keep_out]]
+name = "fl_cable_bore"
+shape = "cylinder"
+center_mm = [650.0, 180.0, 60.0]
+axis = "x"
+radius_mm = 30.0
+length_mm = 12.0
+
+[[keep_out]]
+name = "fr_actuator"
+shape = "cylinder"
+center_mm = [688.0, 60.0, 60.0]
+axis = "x"
+radius_mm = 50.0
+length_mm = 64.0
+
+[[keep_out]]
+name = "fr_cable_bore"
+shape = "cylinder"
+center_mm = [650.0, 60.0, 60.0]
+axis = "x"
+radius_mm = 30.0
+length_mm = 12.0
+
+[[keep_out]]
+name = "rl_actuator"
+shape = "cylinder"
+center_mm = [32.0, 180.0, 60.0]
+axis = "x"
+radius_mm = 50.0
+length_mm = 64.0
+
+[[keep_out]]
+name = "rl_cable_bore"
+shape = "cylinder"
+center_mm = [70.0, 180.0, 60.0]
+axis = "x"
+radius_mm = 30.0
+length_mm = 12.0
+
+[[keep_out]]
+name = "rr_actuator"
+shape = "cylinder"
+center_mm = [32.0, 60.0, 60.0]
+axis = "x"
+radius_mm = 50.0
+length_mm = 64.0
+
+[[keep_out]]
+name = "rr_cable_bore"
+shape = "cylinder"
+center_mm = [70.0, 60.0, 60.0]
+axis = "x"
+radius_mm = 30.0
+length_mm = 12.0
+
+[[keep_in]]
+name = "fl_flange"
+shape = "cylinder"
+center_mm = [650.0, 180.0, 60.0]
+axis = "x"
+radius_mm = 42.0
+inner_radius_mm = 30.1
+length_mm = 12.0
+
+[[keep_in]]
+name = "fl_support_ring"
+shape = "cylinder"
+center_mm = [714.0, 180.0, 60.0]
+axis = "x"
+radius_mm = 58.0
+inner_radius_mm = 50.1
+length_mm = 12.0
+
+[[keep_in]]
+name = "fr_flange"
+shape = "cylinder"
+center_mm = [650.0, 60.0, 60.0]
+axis = "x"
+radius_mm = 42.0
+inner_radius_mm = 30.1
+length_mm = 12.0
+
+[[keep_in]]
+name = "fr_support_ring"
+shape = "cylinder"
+center_mm = [714.0, 60.0, 60.0]
+axis = "x"
+radius_mm = 58.0
+inner_radius_mm = 50.1
+length_mm = 12.0
+
+[[keep_in]]
+name = "rl_flange"
+shape = "cylinder"
+center_mm = [70.0, 180.0, 60.0]
+axis = "x"
+radius_mm = 42.0
+inner_radius_mm = 30.1
+length_mm = 12.0
+
+[[keep_in]]
+name = "rl_support_ring"
+shape = "cylinder"
+center_mm = [6.0, 180.0, 60.0]
+axis = "x"
+radius_mm = 58.0
+inner_radius_mm = 50.1
+length_mm = 12.0
+
+[[keep_in]]
+name = "rr_flange"
+shape = "cylinder"
+center_mm = [70.0, 60.0, 60.0]
+axis = "x"
+radius_mm = 42.0
+inner_radius_mm = 30.1
+length_mm = 12.0
+
+[[keep_in]]
+name = "rr_support_ring"
+shape = "cylinder"
+center_mm = [6.0, 60.0, 60.0]
+axis = "x"
+radius_mm = 58.0
+inner_radius_mm = 50.1
+length_mm = 12.0
+
+[optimize]
+optimizer = "mma"
+objective = "min_compliance"
+volume_fraction = 0.05
+min_thickness_mm = 12.0
+# p ramps 1 -> 3, straight 3 dies on iter 1 at this little material (the thighs found that out)
+penalty_schedule = [1.0, 2.0, 3.0]
+beta_schedule = [1.0, 2.0, 4.0, 8.0, 16.0, 32.0]
+max_iters_per_stage = 30
+normalize_loads = true
+move_limit = 0.2
+k_min_ratio = 1e-4
+tol = 0.01
+# left = right and front = rear, the mirrored load cases exist too even if they're not all listed
+symmetry = ["x", "y"]
+reinforce_max_rounds = 0
+
+[export]
+stl_path = "../ACINONYX/out/parts/stiff_sf2.5_al7075/frame_6mm_a.stl"
+max_volume_drift_pct = 2.0
+upsample = 2
+smooth_iters = 20

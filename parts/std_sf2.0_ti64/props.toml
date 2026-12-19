@@ -67,3 +67,20 @@ run_time_s = 61
 spec = "specs/std_sf2.0_ti64/shank_3mm.toml"
 stl = "out/parts/std_sf2.0_ti64/shank_3mm.stl"
 heph_cmd = "timeout 5400 .venv/Scripts/heph.exe run ../ACINONYX/specs/std_sf2.0_ti64/shank_3mm.toml --skip-gate --threads 4 --json"
+
+[frame]
+# frame is Al 7075-T6 here too, Ti only goes in the legs. NOT RUN to the end: the stiff frame ate the whole night and never got through the verify.
+# same box and the same loads x 2.0 instead of x2.5, so it grows the same shape as the stiff one. see the stiff props for where that got stuck.
+status = "not run"
+mass_kg = "n/a  # no finished run. the stiff 6 mm design at vf 0.08 weighs 4.84 kg by voxel count, this one would be the same shape"
+volume_cm3 = "n/a  # no finished run"
+com_mm = "n/a  # no finished run"
+i_pitch_kgm2 = "n/a  # no finished run"
+ccx_max_vm_mpa = "n/a  # CalculiX never ran on it"
+sf_vs_yield = "n/a  # no stress number"
+volume_fraction = 0.08   # what the spec asks for, not a result
+voxel_mm = 6.0           # same
+run_time_s = "n/a  # two starts, both stopped by hand after 82 s and 5 s to free the slot for the stiff frame"
+spec = "specs/std_sf2.0_ti64/frame.toml"
+stl = "n/a  # no export"
+heph_cmd = "timeout 840 .venv/Scripts/heph.exe run ../ACINONYX/specs/std_sf2.0_ti64/frame.toml --skip-gate --threads 4 --json"

@@ -52,13 +52,13 @@ hip_x_m     = 0.35         # hip offset from body centre, BP2 L0
 hip_y_m     = 0.12         # [M] hip offset sideways, inside the 0.44 width
 
 [leg]
-thigh_m     = 0.35
-shank_m     = 0.10         # short shank + toe, BP2 style
-toe_m       = 0.05
-thigh_mass_kg = 2.2        # placeholder, Hephaestus replaces from STL via to_sim style script
-shank_mass_kg = 0.1
-toe_mass_kg   = 0.5
-spring_rest_m = 0.20       # [M] spring section rest length, BP2 Fig S2A. leg = thigh + shank + this + toe = 0.70
+thigh_m     = 0.45         # 2D leg sweep 2026-12-19 at r12 full weight: 0.45/0.30 17.25 m/s, 0.50/0.25 17.75 (inside solver noise, +1.3 kg). 0.35/0.35 15.25
+shank_m     = 0.085        # lower leg 0.30 total = shank + spring rest + toe, short like a cheetah's
+toe_m       = 0.045
+thigh_mass_kg = 2.83       # placeholder, BP2 2.2 scaled to 0.45 m. Hephaestus replaces from STL via to_sim style script
+shank_mass_kg = 0.086      # placeholder, scaled to the shorter lower leg
+toe_mass_kg   = 0.43       # placeholder, scaled
+spring_rest_m = 0.17       # [M] spring section rest length, BP2 Fig S2A scaled. leg = thigh + shank + this + toe = 0.75
 spring_k_nm   = 6000.0     # BP2 parallel spring, scale with leg length
 spring_c_nsm  = 10.0
 abad_offset_m = 0.07       # [M] ab/ad axis -> hip motor centre, sideways. Mini Cheetah class layout

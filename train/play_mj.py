@@ -1,0 +1,118 @@
+#play_mj.py  Watch a trained Acinonyx policy in plain MuJoCo (acx.py), CPU only, out comes an mp4
+# Same idea as Mac's play_mj: load the rsl_rl checkpoint, rebuild Isaac's 55 obs, drive acx.drive at 1 kHz, policy at 50 Hz. frames go straight into ffmpeg. doubles as a sim2sim check.
+# render while training is fine, it stays off the GPU. usage (from ACINONYX/train): uv run --project ../../IsaacLab --extra importers python play_mj.py <model.pt> [out.mp4] [speeds m/s comma list]
+import glob
+import os
+import subprocess
+import sys
+import numpy as np
+import torch
+import mujoco
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "sim"))
+import acx  # noqa: E402
+import trot_ref  # noqa: E402
+
+SEG = 4.0                          # s per speed segment
+DECIM = 20                         # 1 ms physics, 50 Hz policy, same as Isaac
+FPS, W, H = 30, 1920, 1080   # 1080p, mjcf offscreen buffer gets bumped to match in look()
+JOINTS = [f"{n}_{j}" for n, _, _ in acx.LEGS for j in ("ab", "hip", "knee", "spring")]   # Isaac's 16, from the train log
+ACTED = [j for j in JOINTS if not j.endswith("spring")]
+SCALE = np.array([0.15 if j.endswith("ab") else 0.5 for j in ACTED])   # acx_task action scale
+FFMPEG = glob.glob(os.path.join(HERE, "..", ".venv", "Lib", "site-packages", "imageio_ffmpeg", "binaries", "ffmpeg-*.exe"))
+
+
+def policy(path):
+    sd = torch.load(path, map_location="cpu", weights_only=False)["actor_state_dict"]
+    if sd["mlp.0.weight"].shape[1] != 55:
+        raise SystemExit(f"{path}: {sd['mlp.0.weight'].shape[1]} inputs, Isaac task gives 55")
+    net = torch.nn.Sequential(torch.nn.Linear(55, 256), torch.nn.ELU(), torch.nn.Linear(256, 128), torch.nn.ELU(),
+                              torch.nn.Linear(128, 128), torch.nn.ELU(), torch.nn.Linear(128, 12))
+    net.load_state_dict({k[4:]: v for k, v in sd.items() if k.startswith("mlp.")})
+    net.eval()
+    return lambda o: net(torch.as_tensor(o, dtype=torch.float32)).detach().numpy()
+
+
+def look():
+    """acx.load() but with a checker floor + more light, so you can see it move. video only, the sim model stays as is"""
+    xml = acx.mjcf().replace('offwidth="960" offheight="540"', f'offwidth="{W}" offheight="{H}"', 1)
+    xml = xml.replace("<worldbody>", """<asset>
+    <texture name="grid" type="2d" builtin="checker" rgb1=".25 .26 .28" rgb2=".12 .13 .15" width="512" height="512"/>
+    <material name="grid" texture="grid" texrepeat="200 5" reflectance=".1"/>
+  </asset>
+  <worldbody>
+    <light pos="0 0 6" dir="0 0 -1" directional="true" diffuse=".7 .7 .7"/>""", 1)
+    xml = xml.replace('<geom name="floor" type="plane"', '<geom name="floor" type="plane" material="grid"', 1)
+    m = mujoco.MjModel.from_xml_string(xml)
+    d = mujoco.MjData(m)
+    hip, knee = acx.stand_angles()
+    for n, _, _ in acx.LEGS:
+        d.qpos[m.joint(f"{n}_hip").qposadr] = hip
+        d.qpos[m.joint(f"{n}_knee").qposadr] = knee
+    mujoco.mj_forward(m, d)
+    return m, d
+
+
+def main():
+    if not FFMPEG:
+        raise SystemExit("no ffmpeg, pip install imageio-ffmpeg into ACINONYX/.venv")
+    ck = sys.argv[1]
+    out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, "out", "acx_run.mp4")
+    speeds = [float(s) for s in (sys.argv[3] if len(sys.argv) > 3 else "2,4,6").split(",")]
+    act = policy(ck)
+    period = trot_ref.ref_fn(np.load(trot_ref.SRC, allow_pickle=True).item())[0]   # gait clock period, same as the task
+
+    m, d = look()
+    qa = np.array([m.joint(j).qposadr[0] for j in JOINTS])
+    da = np.array([m.joint(j).dofadr[0] for j in JOINTS])
+    aid = np.array([m.actuator(j).id for j in ACTED])
+    hip, knee = acx.stand_angles()
+    q0 = np.array([0.0 if j.endswith(("ab", "spring")) else hip if j.endswith("hip") else knee for j in JOINTS])
+    q0a = q0[[JOINTS.index(j) for j in ACTED]]
+    body = m.body("body").id
+
+    ren = mujoco.Renderer(m, H, W)
+    cam = mujoco.MjvCamera()
+    cam.type, cam.trackbodyid, cam.distance, cam.azimuth, cam.elevation = mujoco.mjtCamera.mjCAMERA_TRACKING, body, 3.0, 120, -12
+    enc = subprocess.Popen([FFMPEG[0], "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
+                            "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "23", out],
+                           stdin=subprocess.PIPE)
+
+    last, q_des, v_bus = np.zeros(12), q0a.copy(), acx.BUS["v_oc"]
+    log, fell = {v: [] for v in speeds}, None
+    steps = int(SEG * len(speeds) / m.opt.timestep)
+    every = int(round(1 / (FPS * m.opt.timestep)))
+    for i in range(steps):
+        t = i * m.opt.timestep
+        v_cmd = speeds[min(int(t // SEG), len(speeds) - 1)]
+        R = d.xmat[body].reshape(3, 3)
+        g = R.T @ [0, 0, -1.0]
+        if i % DECIM == 0:
+            p = 2 * np.pi * ((t / period) % 1.0)
+            obs = np.concatenate([d.qvel[3:6], g, [v_cmd, 0, 0], d.qpos[qa] - q0, d.qvel[da], last, [np.sin(p), np.cos(p)]])
+            last = np.clip(act(np.clip(obs, -100, 100)), -100, 100)
+            q_des = q0a + SCALE * last
+        tgt = np.zeros(m.nu)
+        tgt[aid] = q_des
+        v_bus = acx.drive(m, d, tgt, v_bus)
+        mujoco.mj_step(m, d)
+        if t % SEG > 1.5:          # skip the speed-up part of each segment
+            log[v_cmd].append(d.qvel[0])
+        if fell is None and g[2] > -0.7:
+            fell = t
+        if i % every == 0:
+            ren.update_scene(d, cam)
+            enc.stdin.write(ren.render().tobytes())
+    enc.stdin.close()
+    if enc.wait() != 0:
+        raise SystemExit("ffmpeg died, no video")
+    print(f"{os.path.basename(ck)} in plain MuJoCo, {len(speeds) * SEG:.0f} s -> {out}")
+    for v, xs in log.items():
+        if xs:
+            print(f"  cmd {v:4.1f} m/s -> actual {np.mean(xs):5.2f} m/s")
+    print(f"  {'fell over at %.1f s' % fell if fell is not None else 'stayed up the whole way'}")
+
+
+if __name__ == "__main__":
+    main()

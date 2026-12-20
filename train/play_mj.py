@@ -130,12 +130,36 @@ def main():
     kind = np.array([m.actuator(i).name.split("_")[-1] for i in range(m.nu)])
     mode = os.environ.get("ACX_PLAY", "run")   # run | kick (side kick every 2 s) | getup (dropped in a random pose each segment)
     rng = np.random.default_rng(3)
+    g_prev = -1.0
     hip_h = acx.EXT * (acx.UPPER + acx.LOWER) + acx.CON["foot_r_m"]   # same stand height the Isaac reset uses
     root_q = m.jnt_qposadr[m.joint("root").id]
     note, note_until = "", -1.0
+    # demo: run, get kicked over at ACX_KICKS seconds, the get-up policy takes over once it's past ~70 deg, hands back once it stands still
+    getup_act = policy(os.environ["ACX_GETUP"]) if mode == "demo" else None
+    kicks = [float(k) for k in os.environ.get("ACX_KICKS", "5,15").split(",")] if mode == "demo" else []
+    state, t_run0, still = "run", 0.0, 0.0
     for i in range(steps):
         t = i * m.opt.timestep
-        v_cmd = speeds[min(int(t // SEG), len(speeds) - 1)]
+        v_cmd = v_key = speeds[min(int(t // SEG), len(speeds) - 1)]   # v_key: the segment, for the logs, demo bends v_cmd
+        if mode == "demo":
+            if kicks and t >= kicks[0]:
+                kicks.pop(0)
+                side = rng.choice([-1.0, 1.0])
+                d.qvel[1] += side * 3.0       # 2x the hardest training kick, sideways
+                d.qvel[3] += side * 16.0      # + a roll, so it goes all the way over (12 let it catch itself)
+                note, note_until = "BIG KICK", t + 0.8
+                print(f"  {t:5.2f} s: big kick")
+            if state == "run" and g_prev > -0.3:
+                state, last[:] = "getup", 0.0
+                note, note_until = "DOWN, GET-UP POLICY", t + 1.5
+                print(f"  {t:5.2f} s: down, get-up takes over")
+            elif state == "getup":
+                still = still + m.opt.timestep if (g_prev < -0.95 and np.linalg.norm(d.qvel[3:6]) < 1.0) else 0.0
+                if still > 0.5:
+                    state, t_run0, last[:] = "run", t, 0.0
+                    note, note_until = "BACK UP, RUNNING", t + 1.5
+                    print(f"  {t:5.2f} s: standing, run policy back")
+            v_cmd = 0.0 if state == "getup" else min(v_cmd, 0.5 + (t - t_run0))   # ramp up after getting up, like ACS trained it
         if mode == "kick" and i > 0 and i % int(2.0 / m.opt.timestep) == 0 and t % SEG > 1.0:
             side = rng.choice([-1.0, 1.0])
             d.qvel[1] += side * 1.5          # same size as the hardest training kick
@@ -152,10 +176,11 @@ def main():
             note, note_until = "DROPPED", t + 0.8
         R = d.xmat[body].reshape(3, 3)
         g = R.T @ [0, 0, -1.0]
+        g_prev = g[2]
         if i % DECIM == 0:
             p = 2 * np.pi * ((t / period) % 1.0)
             obs = np.concatenate([d.qvel[3:6], g, [v_cmd, 0, 0], d.qpos[qa] - q0, d.qvel[da], last, [np.sin(p), np.cos(p)]])
-            last = np.clip(act(np.clip(obs, -100, 100)), -100, 100)
+            last = np.clip((getup_act if state == "getup" else act)(np.clip(obs, -100, 100)), -100, 100)
             q_des = q0a + SCALE * last
         tgt = np.zeros(m.nu)
         tgt[aid] = q_des
@@ -163,15 +188,15 @@ def main():
         if t % SEG > 1.5:
             want = acx.KP * (tgt - d.qpos[jq]) - acx.KD * d.qvel[jd]
             w0 = acx._cache[id(m)][2]["w_noload"]
-            lim[v_cmd].append(((np.abs(want) > 5) & (np.abs(d.ctrl) < 0.95 * np.abs(want)), np.abs(d.qvel[jd]) / w0, v_bus))
+            lim[v_key].append(((np.abs(want) > 5) & (np.abs(d.ctrl) < 0.95 * np.abs(want)), np.abs(d.qvel[jd]) / w0, v_bus))
         mujoco.mj_step(m, d)
         if t % SEG > 1.5:          # skip the speed-up part of each segment
-            log[v_cmd].append((d.qvel[0], np.hypot(d.qvel[0], d.qvel[1])))   # straight ahead, and any direction (no heading hold)
+            log[v_key].append((d.qvel[0], np.hypot(d.qvel[0], d.qvel[1])))   # straight ahead, and any direction (no heading hold)
             for c in range(d.ncon):
                 if d.contact[c].geom1 in feet or d.contact[c].geom2 in feet:
                     mujoco.mj_contactForce(m, d, c, f6)   # contact frame: normal, then the 2 friction directions
-                    grip[v_cmd].append((f6[0], np.hypot(f6[1], f6[2])))
-        if fell is None and g[2] > -0.7 and mode != "getup":
+                    grip[v_key].append((f6[0], np.hypot(f6[1], f6[2])))
+        if fell is None and g[2] > -0.7 and mode not in ("getup", "demo"):
             fell = t
         if i % every == 0:
             ren.update_scene(d, cam)

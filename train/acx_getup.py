@@ -40,12 +40,16 @@ class AcxGetUpRewards:
     upright = RewTerm(func=upright, weight=1.0)
     stand_height = RewTerm(func=stand_height, weight=1.0)
     stand_pose = RewTerm(func=stand_pose, weight=0.5)
-    # keep it from thrashing. 5x lighter than first try or lying still beats getting up. ANYmal grew these over training (cost curriculum) [M]
-    torques = RewTerm(func=mdp.joint_torques_l2, weight=-2.0e-6)
-    joint_vel = RewTerm(func=mdp.joint_vel_l2, weight=-2.0e-4)
+    # round 1 had these 5x lighter (lying still beat getting up), it learned to kip-flip at 19 rad/s. round 2 resumes it with full costs,
+    # that's ANYmal's cost curriculum: learn the skill, then make it gentle. weights [M]
+    torques = RewTerm(func=mdp.joint_torques_l2, weight=-1.0e-5)
+    joint_vel = RewTerm(func=mdp.joint_vel_l2, weight=-1.0e-3)
     action_rate = RewTerm(func=mdp.action_rate_l2, weight=-0.01)
     joint_limits = RewTerm(func=mdp.joint_pos_limits, weight=-1.0)
-    power = RewTerm(func=acx_task.motor_power, weight=-1.0e-5)
+    power = RewTerm(func=acx_task.motor_power, weight=-5.0e-5)
+    spin = RewTerm(func=lambda env: env.scene["robot"].data.root_ang_vel_b.torch.square().sum(dim=1), weight=-0.02)   # 15 rad/s costs ~4.5/step, a slow 3 rad/s roll 0.2
+    slam = RewTerm(func=mdp.contact_forces, weight=-0.002, params={
+        "threshold": 200.0, "sensor_cfg": SceneEntityCfg("contact_forces", body_names=["body", ".*_module", ".*_thigh"])})   # hitting the frame hard
 
 
 @configclass

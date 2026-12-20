@@ -70,7 +70,7 @@ def robot_cfg(min_delay=0, max_delay=0):
     return ArticulationCfg(
         prim_path="{ENV_REGEX_NS}/Robot",
         spawn=sim_utils.MjcfFileCfg(asset_path=path, usd_dir=os.path.join(HERE, "out", "usd"),
-                                    force_usd_conversion=False, fix_base=False, self_collision=False),
+                                    force_usd_conversion=False, fix_base=False, self_collision=True),   # legs went through each other and the body in training, MuJoCo never let them
         init_state=ArticulationCfg.InitialStateCfg(pos=(0.0, 0.0, hip_height() + 0.02), joint_pos=stand_pose()),
         soft_joint_pos_limit_factor=0.95,
         actuators={

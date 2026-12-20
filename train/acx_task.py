@@ -212,6 +212,8 @@ class AcxSprintEnvCfg(LocomotionVelocityRoughEnvCfg):
         cmd.class_type = AcsCommand
         cmd.resampling_time_range = (1.0, 2.0)   # ACS climbs 1 m/s per resample, 20 s episode needs ~15 of them to reach top speed [M]
         self.curriculum.speed = CurrTerm(func=speed_levels)
+        if GAIT_SET:   # policy sits ~0.7 rad/joint off the 2D gait, at std 0.5 that pays exactly 0 = no signal. 2.0 pays ~0.24 and climbs as it gets closer
+            self.rewards.trot.params["std"] = 2.0
         # rewards
         R = self.rewards
         R.track_lin_vel_xy_exp.weight = 2.0

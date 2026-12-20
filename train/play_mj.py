@@ -121,7 +121,7 @@ def main():
     steps = int(SEG * len(speeds) / m.opt.timestep)
     every = int(round(1 / (FPS * m.opt.timestep)))
     try:
-        font = ImageFont.truetype("consola.ttf", 26)
+        font = ImageFont.truetype("consola.ttf", 38)
     except OSError:
         font = ImageFont.load_default()
     v_show = 0.0
@@ -151,8 +151,8 @@ def main():
             ren.update_scene(d, cam)
             v_show += 0.15 * (np.hypot(d.qvel[0], d.qvel[1]) - v_show)   # smoothed ground speed, raw flickers per stride
             img = Image.fromarray(ren.render())
-            ImageDraw.Draw(img).text((24, 20), f"{v_show:5.2f} m/s\n{v_show * 3.6:5.1f} km/h\n{v_show * 2.23694:5.1f} mph",
-                                     font=font, fill=(235, 235, 235), stroke_width=2, stroke_fill=(0, 0, 0))
+            ImageDraw.Draw(img).text((32, 26), f"{v_show:5.2f} m/s\n{v_show * 3.6:5.1f} km/h\n{v_show * 2.23694:5.1f} mph",
+                                     font=font, fill=(235, 235, 235), stroke_width=3, stroke_fill=(0, 0, 0))
             enc.stdin.write(img.tobytes())
     enc.stdin.close()
     if enc.wait() != 0:

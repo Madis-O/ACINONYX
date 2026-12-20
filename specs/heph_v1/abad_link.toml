@@ -1,0 +1,210 @@
+# heph_v1 abad_link  Acinonyx ab/ad link, printed Scalmalloy, loads x2.5, target SF >= 1 on these
+# bolts on the ab/ad output, carries the knee + hip actuator side by side on the hip axis. foot force comes in at the hip collar. vf 0.06 + fatter filter: the vf 0.05 / min_thickness 9 one passed (SF 1.40) but came out all strings
+# x = along the body away from the frame (ab/ad face at 0, hip axis at 62), y = sideways outboard (ab/ad axis at 42), z = up (both axes at 54).
+# stack on the hip axis: knee actuator y 42..117, hip actuator 117..192, 92 OD so keep-out r 46. thigh bolts on the hip output at 192, its plane sits at 42 + 165 = 207.
+# one shape does FL + RR (turn it 180 about z), the mirror does FR + RL. so it gets the fore leg loads and the hind ones with x flipped.
+# loads from out/loads.toml at 19.25 m/s, per leg: fore 159 fwd + 713 up, hind 205 + 695. foot is 21 outboard of the collar and ~0.54 under it.
+# the hip axis passes no moment by itself, only what the motors hold: knee motor 158 / 1.42 = 111 Nm on its back ring,
+# hip motor the other way so the sum is the 43 Nm the stride asks at the hip. [M] which sign goes where
+# knee motor load also gets the actuator's own weight, 1.52 kg, heph wont take a bare moment.
+# belt pull stays inside the thigh (pulley shaft sits in the thigh hub) [M]. every force and moment below already x2.5.
+
+[meta]
+name = "acx-abad-link-v1"
+
+[design_space]
+length_mm = 120.0
+height_mm = 192.0
+width_mm = 108.0
+voxel_mm = 3.0
+
+# 3D Systems Scalmalloy sheet: yield 490, 2.67 g/cc. E 70 GPa from memory [M]
+[material]
+name = "Scalmalloy"
+E_mpa = 70000.0
+nu = 0.33
+yield_mpa = 490.0
+
+# ab/ad output flange, same r 30..42 ring the frame has on the other side of the actuator [M]
+[boundary]
+fixed_face = "x_min"
+ring_center_mm = [0.0, 42.0, 54.0]
+ring_axis = "x"
+ring_r_mm = [30.0, 42.0]
+
+# fore leg at peak ground force
+[[loads]]
+name = "fore_collar"
+group = "stance_fore"
+region = "bore"
+center_mm = [62.0, 186.0, 54.0]
+axis = "y"
+radius_mm = 46.0
+spans_mm = [[180.0, 192.0]]
+force_n = [397.5, 0.0, 1783.0]
+moment_nm = [37.4, -170.7, -8.3]
+
+[[loads]]
+name = "fore_knee_motor"
+group = "stance_fore"
+region = "bore"
+center_mm = [62.0, 39.0, 54.0]
+axis = "y"
+radius_mm = 30.0
+spans_mm = [[36.0, 42.0]]
+force_n = [0.0, 0.0, -37.3]
+moment_nm = [0.0, 278.2, 0.0]
+
+# hind leg at peak, x flipped cus the rear link points backwards
+[[loads]]
+name = "hind_collar"
+group = "stance_hind"
+region = "bore"
+center_mm = [62.0, 186.0, 54.0]
+axis = "y"
+radius_mm = 46.0
+spans_mm = [[180.0, 192.0]]
+force_n = [-512.3, 0.0, 1737.8]
+moment_nm = [36.5, 170.7, 10.8]
+
+[[loads]]
+name = "hind_knee_motor"
+group = "stance_hind"
+region = "bore"
+center_mm = [62.0, 39.0, 54.0]
+axis = "y"
+radius_mm = 30.0
+spans_mm = [[36.0, 42.0]]
+force_n = [0.0, 0.0, -37.3]
+moment_nm = [0.0, -278.2, 0.0]
+
+# hind stance + 0.3 x vertical pushing the foot outboard [M]
+[[loads]]
+name = "out_collar"
+group = "side_out"
+region = "bore"
+center_mm = [62.0, 186.0, 54.0]
+axis = "y"
+radius_mm = 46.0
+spans_mm = [[180.0, 192.0]]
+force_n = [-512.3, 521.3, 1737.8]
+moment_nm = [317.5, 170.7, 62.9]
+
+[[loads]]
+name = "out_knee_motor"
+group = "side_out"
+region = "bore"
+center_mm = [62.0, 39.0, 54.0]
+axis = "y"
+radius_mm = 30.0
+spans_mm = [[36.0, 42.0]]
+force_n = [0.0, 0.0, -37.3]
+moment_nm = [0.0, -278.2, 0.0]
+
+# same but pushed inboard
+[[loads]]
+name = "in_collar"
+group = "side_in"
+region = "bore"
+center_mm = [62.0, 186.0, 54.0]
+axis = "y"
+radius_mm = 46.0
+spans_mm = [[180.0, 192.0]]
+force_n = [-512.3, -521.3, 1737.8]
+moment_nm = [-244.5, 170.7, -41.3]
+
+[[loads]]
+name = "in_knee_motor"
+group = "side_in"
+region = "bore"
+center_mm = [62.0, 39.0, 54.0]
+axis = "y"
+radius_mm = 30.0
+spans_mm = [[36.0, 42.0]]
+force_n = [0.0, 0.0, -37.3]
+moment_nm = [0.0, -278.2, 0.0]
+
+[[keep_out]]
+name = "motor_stack"
+shape = "cylinder"
+center_mm = [62.0, 117.0, 54.0]
+axis = "y"
+radius_mm = 46.0
+length_mm = 150.0
+
+# cables out the back of the knee actuator and through the ab/ad flange [M]
+[[keep_out]]
+name = "knee_cable_bore"
+shape = "cylinder"
+center_mm = [62.0, 39.0, 54.0]
+axis = "y"
+radius_mm = 30.0
+length_mm = 6.0
+
+[[keep_out]]
+name = "abad_cable_bore"
+shape = "cylinder"
+center_mm = [3.0, 42.0, 54.0]
+axis = "x"
+radius_mm = 30.0
+length_mm = 6.0
+
+[[keep_in]]
+name = "abad_flange"
+shape = "cylinder"
+center_mm = [3.0, 42.0, 54.0]
+axis = "x"
+radius_mm = 42.0
+inner_radius_mm = 30.1
+length_mm = 6.0
+
+# knee actuator bolts on by its back face
+[[keep_in]]
+name = "knee_back_ring"
+shape = "cylinder"
+center_mm = [62.0, 39.0, 54.0]
+axis = "y"
+radius_mm = 45.0
+inner_radius_mm = 30.1
+length_mm = 6.0
+
+# thin collar where the two actuators meet, fat one around the hip actuator nose where the leg load lands [M]
+[[keep_in]]
+name = "mid_collar"
+shape = "cylinder"
+center_mm = [62.0, 117.0, 54.0]
+axis = "y"
+radius_mm = 54.0
+inner_radius_mm = 46.1
+length_mm = 6.0
+
+[[keep_in]]
+name = "hip_collar"
+shape = "cylinder"
+center_mm = [62.0, 186.0, 54.0]
+axis = "y"
+radius_mm = 54.0
+inner_radius_mm = 46.1
+length_mm = 12.0
+
+[optimize]
+optimizer = "mma"
+objective = "min_compliance"
+volume_fraction = 0.06
+# 18 = filter radius 9 = 3 voxels. 9 here (1.5 voxels) gave strings that end in the air
+min_thickness_mm = 18.0
+penalty_schedule = [1.0, 2.0, 3.0]
+# up to 32: stopping at 16 left 14% grey-skin verify gap at vf 0.06
+beta_schedule = [1.0, 2.0, 4.0, 8.0, 16.0, 32.0]
+max_iters_per_stage = 35
+normalize_loads = true
+move_limit = 0.1
+tol = 0.01
+reinforce_max_rounds = 0
+feasible_start = true
+
+[export]
+stl_path = "../ACINONYX/out/parts/heph_v1/abad_link.stl"
+max_volume_drift_pct = 2.0
+upsample = 2
+smooth_iters = 16

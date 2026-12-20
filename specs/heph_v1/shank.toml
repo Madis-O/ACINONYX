@@ -1,0 +1,127 @@
+# heph_v1 shank  Acinonyx shank, printed Scalmalloy, 19.25 m/s loads x2.5, target SF >= 1 on these
+# same box + mounts as the old shank_3mm, now printed and with a knock case. spring/toe tube plugs into the socket
+# x = knee (axis at 20) toward the foot, socket runs 216..276. y = fore-aft (centre 24), z = knee axis.
+# foot is 300 from the knee, socket middle is 226, so every force comes with the moment of the missing 74 mm.
+# knee now does 157.7 Nm (belt 1.42), so 526 N across the leg instead of 382. ground force 731. all loads below already x2.5.
+
+[meta]
+name = "acx-shank-v1"
+
+[design_space]
+length_mm = 276.0
+height_mm = 48.0
+width_mm = 24.0
+voxel_mm = 3.0
+
+[material]
+name = "Scalmalloy"
+E_mpa = 70000.0
+nu = 0.33
+yield_mpa = 490.0
+
+[boundary]
+region = "bore"
+center_mm = [20.0, 24.0, 12.0]
+axis = "z"
+radius_mm = 10.0
+spans_mm = [[0.0, 24.0]]
+
+# peak ground force 731 N: 526 across the leg (157.7 Nm / 0.3 m, motor saturated), the rest down the leg into the spring
+[[loads]]
+name = "stance"
+region = "bore"
+center_mm = [246.0, 24.0, 12.0]
+axis = "x"
+radius_mm = 8.0
+spans_mm = [[216.0, 276.0]]
+force_n = [-1270.0, 1314.2, 0.0]
+moment_nm = [0.0, 0.0, 97.2]
+
+# swing reversal: knee at 157.7 Nm the other way, no ground, spring + toe inertia hanging on the socket [M]
+[[loads]]
+name = "swing"
+region = "bore"
+center_mm = [246.0, 24.0, 12.0]
+axis = "x"
+radius_mm = 8.0
+spans_mm = [[216.0, 276.0]]
+force_n = [0.0, -1314.2, 0.0]
+moment_nm = [0.0, 0.0, -97.2]
+
+# stance + 0.3 x vertical GRF sideways at the foot [M]
+[[loads]]
+name = "side"
+region = "bore"
+center_mm = [246.0, 24.0, 12.0]
+axis = "x"
+radius_mm = 8.0
+spans_mm = [[216.0, 276.0]]
+force_n = [-1270.0, 1314.2, 534.9]
+moment_nm = [0.0, -39.6, 97.2]
+
+# sideways knock on the foot, 0.5 x vertical GRF, nothing else going on. foot sits 74 past the socket middle
+[[loads]]
+name = "knock"
+region = "bore"
+center_mm = [246.0, 24.0, 12.0]
+axis = "x"
+radius_mm = 8.0
+spans_mm = [[216.0, 276.0]]
+force_n = [0.0, 0.0, 891.5]
+moment_nm = [0.0, -66.0, 0.0]
+
+[[keep_out]]
+name = "knee_bore"
+shape = "cylinder"
+center_mm = [20.0, 24.0, 12.0]
+axis = "z"
+radius_mm = 9.9
+length_mm = 24.0
+
+[[keep_out]]
+name = "tube_socket"
+shape = "cylinder"
+center_mm = [246.0, 24.0, 12.0]
+axis = "x"
+radius_mm = 8.0
+length_mm = 60.0
+
+[[keep_in]]
+name = "knee_seat"
+shape = "cylinder"
+center_mm = [20.0, 24.0, 12.0]
+axis = "z"
+radius_mm = 16.0
+inner_radius_mm = 9.95
+length_mm = 24.0
+
+[[keep_in]]
+name = "socket_wall"
+shape = "cylinder"
+center_mm = [246.0, 24.0, 12.0]
+axis = "x"
+radius_mm = 12.0
+inner_radius_mm = 8.1
+length_mm = 60.0
+
+[optimize]
+optimizer = "mma"
+objective = "min_compliance"
+volume_fraction = 0.22
+min_thickness_mm = 8.0
+# p ramps 1 -> 3, straight p 3 kills the solver on iter 1 (same as the thigh)
+penalty_schedule = [1.0, 2.0, 3.0]
+beta_schedule = [1.0, 2.0, 4.0, 8.0, 16.0, 32.0]
+max_iters_per_stage = 35
+normalize_loads = true
+move_limit = 0.1
+tol = 0.01
+symmetry = ["z"]
+# keep_in is 8.8% of the box, without this it starts at vol 0.22 and mma kills the load path on it 2
+feasible_start = true
+
+[export]
+stl_path = "../ACINONYX/out/parts/heph_v1/shank.stl"
+max_volume_drift_pct = 2.0
+upsample = 2
+smooth_iters = 16

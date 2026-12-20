@@ -212,8 +212,9 @@ class AcxSprintEnvCfg(LocomotionVelocityRoughEnvCfg):
         )
         self.events.base_com.params["asset_cfg"].body_names = "body"
         self.events.base_external_force_torque.params["asset_cfg"].body_names = "body"
-        self.events.push_robot.params["velocity_range"] = {"x": (-0.5, 0.5), "y": (-0.5, 0.5)}
-        self.events.push_robot.interval_range_s = (6.0, 12.0)
+        # kicks. legged_gym's standard is +-1 m/s every 15 s, sideways goes harder + a yaw twist and way more often, it's the stability round [M]
+        self.events.push_robot.params["velocity_range"] = {"x": (-1.0, 1.0), "y": (-1.5, 1.5), "yaw": (-1.0, 1.0)}
+        self.events.push_robot.interval_range_s = (4.0, 8.0)
         self.events.reset_robot_joints.params["position_range"] = (0.95, 1.05)
 
 

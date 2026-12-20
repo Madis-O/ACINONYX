@@ -47,7 +47,7 @@ class AcxGetUpRewards:
     action_rate = RewTerm(func=mdp.action_rate_l2, weight=-0.01)
     joint_limits = RewTerm(func=mdp.joint_pos_limits, weight=-1.0)
     power = RewTerm(func=acx_task.motor_power, weight=-5.0e-5)
-    spin = RewTerm(func=lambda env: env.scene["robot"].data.root_ang_vel_b.torch.square().sum(dim=1), weight=-0.02)   # 15 rad/s costs ~4.5/step, a slow 3 rad/s roll 0.2
+    spin = RewTerm(func=lambda env: env.scene["robot"].data.root_ang_vel_b.torch.square().sum(dim=1), weight=-0.05)   # round 3: was -0.02, it still flipped at 13 rad/s. 13 rad/s now costs ~8/step, a 3 rad/s roll 0.45
     slam = RewTerm(func=mdp.contact_forces, weight=-0.002, params={
         "threshold": 200.0, "sensor_cfg": SceneEntityCfg("contact_forces", body_names=["body", ".*_module", ".*_thigh"])})   # hitting the frame hard
 
@@ -57,7 +57,7 @@ class AcxGetUpEnvCfg(acx_task.AcxSprintEnvCfg):
     def __post_init__(self):
         super().__post_init__()
         self.rewards = AcxGetUpRewards()   # after super, it sets the sprint weights by name
-        self.episode_length_s = 6.0    # drop + flip + stand, ANYmal-sized [M]
+        self.episode_length_s = 8.0    # round 3: was 6, give it time to roll instead of rushing a flip [M]
         # no running: zero commands, no speed ladder
         cmd = self.commands.base_velocity
         cmd.class_type = UniformVelocityCommand

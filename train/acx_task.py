@@ -100,6 +100,21 @@ class AcsCommand(UniformVelocityCommand):
         self.vel_command_b[env_ids, 0] = torch.clamp(self.vel_command_b[env_ids, 0], v - ACS_DV, v + ACS_DV).clamp(min=0.0)
 
 
+
+def yaw_rate(env):
+    """wz^2, BP2 stage 2. it veered off heading above 6 m/s without it"""
+    return env.scene["robot"].data.root_ang_vel_b.torch[:, 2].square()
+
+
+def abad_mirror(env):
+    """(left ab + right ab)^2 per body end, BP2 stage 2. same +x axis both sides so a symmetric splay sums to 0"""
+    r = env.scene["robot"]
+    if "ab" not in _jids:
+        _jids["ab"] = r.find_joints(["FL_ab", "FR_ab", "RL_ab", "RR_ab"], preserve_order=True)[0]
+    q = r.data.joint_pos.torch[:, _jids["ab"]]
+    return (q[:, 0] + q[:, 1]).square() + (q[:, 2] + q[:, 3]).square()
+
+
 def motor_power(env):
     r = env.scene["robot"].data
     return (r.applied_torque.torch * r.joint_vel.torch).clamp(min=0).sum(dim=1)
@@ -115,12 +130,15 @@ def blew_up(env, limit=80.0, v_body=25.0):
 
 @configclass
 class AcxRewards(RewardsCfg):
-    base_height_l2 = RewTerm(func=mdp.base_height_l2, weight=-10.0, params={"target_height": acx_asset.hip_height()})
+    base_height_l2 = RewTerm(func=mdp.base_height_l2, weight=-20.0, params={"target_height": acx_asset.hip_height()})   # BP2 stage 2, was -10
     termination = RewTerm(func=mdp.is_terminated, weight=-200.0)   # Mac lesson: without it falling early is the best policy
     trot = RewTerm(func=trot_imitation, weight=1.0)
     motor_power = RewTerm(func=motor_power, weight=-5.0e-5)        # ~3 kW sprinting costs ~0.15/s, tracking pays 2
-    # BP2 trick: damp ab/ad when running straight, it's there to catch the robot, not to wobble [V, arXiv 2609.13290]
-    straight = RewTerm(func=mdp.joint_deviation_l1, weight=-0.5, params={"asset_cfg": SceneEntityCfg("robot", joint_names=[".*_ab"])})
+    # BP2 RL paper (arXiv 2609.13289) Table I stage 2, the >6 m/s part. their ab/ad hold-straight term goes, the mirror one replaces it
+    yaw_rate = RewTerm(func=yaw_rate, weight=-0.5)
+    abad_mirror = RewTerm(func=abad_mirror, weight=-0.5)
+    feet_slide = RewTerm(func=mdp.feet_slide, weight=-0.01, params={
+        "sensor_cfg": SceneEntityCfg("contact_forces", body_names=".*_toe"), "asset_cfg": SceneEntityCfg("robot", body_names=".*_toe")})
 
 
 @configclass
@@ -170,7 +188,8 @@ class AcxSprintEnvCfg(LocomotionVelocityRoughEnvCfg):
         R.track_lin_vel_xy_exp.weight = 2.0
         R.track_lin_vel_xy_exp.params["std"] = 1.5            # 12 m/s targets, Mac's 1.0 was for 4
         R.track_ang_vel_z_exp.weight = 0.5
-        R.flat_orientation_l2.weight = -2.5
+        R.flat_orientation_l2.weight = -100.0               # BP2 stage 2, was -2.5
+        R.ang_vel_xy_l2.weight = -0.5                       # BP2 stage 2, Isaac default -0.05
         R.dof_torques_l2.weight = -1.0e-6                    # power term does the real work
         R.action_rate_l2.weight = -0.01
         R.dof_acc_l2.weight = -1.0e-7

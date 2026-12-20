@@ -61,6 +61,7 @@ def gpu_watch():
 
 import torch  # noqa: E402
 import acx_task  # noqa: E402,F401  registers Acx-Sprint
+import acx_getup  # noqa: E402,F401  registers Acx-GetUp
 from isaaclab.envs import ManagerBasedRLEnv  # noqa: E402
 from isaaclab_rl.entrypoints import run_train_cli  # noqa: E402
 

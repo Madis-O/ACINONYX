@@ -12,6 +12,7 @@ from isaaclab.managers import ObservationTermCfg as ObsTerm
 from isaaclab.managers import RewardTermCfg as RewTerm
 from isaaclab.managers import SceneEntityCfg
 from isaaclab.managers import TerminationTermCfg as DoneTerm
+from isaaclab.envs.mdp.commands.velocity_command import UniformVelocityCommand
 from isaaclab.utils import configclass
 from isaaclab_rl.rsl_rl import RslRlMLPModelCfg, RslRlOnPolicyRunnerCfg, RslRlPpoAlgorithmCfg
 from isaaclab_tasks.core.velocity import mdp
@@ -28,6 +29,7 @@ SUBSTEPS = S["substeps"]
 SIM_DT = S["physics_dt"] * SUBSTEPS          # 2 ms actuator step like Mac
 DECIMATION = round(1.0 / (S["policy_hz"] * SIM_DT))   # 50 Hz policy
 LATENCY = 0.020
+ACS_DV = 1.0                                 # BP2 RL paper (arXiv 2609.13289) eq 8: next speed command within 1 m/s of where the body is
 V_START = float(os.environ.get("ACX_V_START", 2.0))   # set it when resuming, or the ladder climbs from 2 again
 V_MAX = 18.0                                 # 2D says 17.56 at 35.77 kg (v4 parts), let the curriculum find where 3D stops
 REF_N = 200                                  # trot table samples per stride
@@ -85,6 +87,17 @@ def speed_levels(env, env_ids, term="track_lin_vel_xy_exp", step=0.25, good=0.8)
         rng.lin_vel_x = (rng.lin_vel_x[0], min(rng.lin_vel_x[1] + step, V_MAX))
     st[:] = [0.0, 0, env.common_step_counter]
     return rng.lin_vel_x[1]
+
+
+
+class AcsCommand(UniformVelocityCommand):
+    """BP2's adaptive command scheduling: sample like normal, then clamp forward speed to body speed +- ACS_DV.
+    random 0..8 m/s commands from a standstill are impossible, so it either chases them and falls or learns to ignore them. we hit that wall at 7"""
+
+    def _resample_command(self, env_ids):
+        super()._resample_command(env_ids)
+        v = self.robot.data.root_lin_vel_b.torch[env_ids, 0]
+        self.vel_command_b[env_ids, 0] = torch.clamp(self.vel_command_b[env_ids, 0], v - ACS_DV, v + ACS_DV).clamp(min=0.0)
 
 
 def motor_power(env):
@@ -149,7 +162,8 @@ class AcxSprintEnvCfg(LocomotionVelocityRoughEnvCfg):
         cmd.heading_command = False
         cmd.rel_heading_envs = 0.0
         cmd.rel_standing_envs = 0.02
-        cmd.resampling_time_range = (6.0, 10.0)
+        cmd.class_type = AcsCommand
+        cmd.resampling_time_range = (1.0, 2.0)   # ACS climbs 1 m/s per resample, 20 s episode needs ~15 of them to reach top speed [M]
         self.curriculum.speed = CurrTerm(func=speed_levels)
         # rewards
         R = self.rewards

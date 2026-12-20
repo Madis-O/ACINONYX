@@ -1,0 +1,156 @@
+# full_sf2.5_scalm thigh_check  the stiff_sf2.5_al7075 thigh_3mm box with the 19.25 m/s loads
+# same part, same 7075, only the loads moved. used to check the old thigh still holds, and to redo it if not
+# x = along the thigh (hip axis at 45, knee axis at 495), y = fore-aft, z = joint axis (z_max = actuator side).
+# loads from ACINONYX/out/loads.toml (per leg, 19.25 m/s), every force and moment below already x2.5.
+# knee pin: 507 along (worst) + 560 normal (worst). belt: knee 157.7 Nm on a r 49.7 pulley (35 x 1.42) = 3.17 kN, x 1.2 pretension [M]
+# side loads: 0.3 and 0.5 x 713 vertical, lower leg 300 at 88 deg knee so nearly all of it twists the thigh.
+
+[meta]
+name = "acx-thigh-check"
+
+[design_space]
+length_mm = 552.0
+height_mm = 114.0
+width_mm = 48.0
+voxel_mm = 3.0
+
+[material]
+name = "Al7075-T6"
+E_mpa = 71700.0
+nu = 0.33
+yield_mpa = 503.0
+
+# actuator output flange, ~70 mm bolt circle [M], on the actuator side face
+[boundary]
+fixed_face = "z_max"
+ring_center_mm = [45.0, 57.0, 48.0]
+ring_axis = "z"
+ring_r_mm = [30.0, 42.0]
+
+# peak ground force: knee pin 507 along + 560 normal, knee motor saturated so the belt pulls at the same time (3.17 kN x 1.2 pretension [M])
+[[loads]]
+name = "stance"
+region = "bore"
+center_mm = [495.0, 57.0, 24.0]
+axis = "z"
+radius_mm = 10.0
+spans_mm = [[0.0, 3.0], [45.0, 48.0]]
+force_n = [-10788.5, 1401.0, 0.0]
+
+# swing reversal: no ground force, belt at full pull, hip at 114.5 Nm fighting the leg's inertia = 254 N at the knee the other way [M]
+[[loads]]
+name = "swing"
+region = "bore"
+center_mm = [495.0, 57.0, 24.0]
+axis = "z"
+radius_mm = 10.0
+spans_mm = [[0.0, 3.0], [45.0, 48.0]]
+force_n = [-9520.0, -636.1, 0.0]
+
+# stance + 0.3 x vertical GRF sideways at the foot [M], twist from the 300 mm lower leg at 88 deg knee
+[[loads]]
+name = "side"
+region = "bore"
+center_mm = [495.0, 57.0, 24.0]
+axis = "z"
+radius_mm = 10.0
+spans_mm = [[0.0, 3.0], [45.0, 48.0]]
+force_n = [-10788.5, 1401.0, 534.9]
+moment_nm = [160.4, -5.6, 0.0]
+
+# sideways knock on the foot, 0.5 x vertical GRF [M], nothing else going on. Mac's knock pattern
+[[loads]]
+name = "knock"
+region = "bore"
+center_mm = [495.0, 57.0, 24.0]
+axis = "z"
+radius_mm = 10.0
+spans_mm = [[0.0, 3.0], [45.0, 48.0]]
+force_n = [0.0, 0.0, 891.5]
+moment_nm = [267.3, -9.3, 0.0]
+
+# knee drive shaft comes through the hollow hip actuator [M]
+[[keep_out]]
+name = "hip_bore"
+shape = "cylinder"
+center_mm = [45.0, 57.0, 24.0]
+axis = "z"
+radius_mm = 12.5
+length_mm = 48.0
+
+[[keep_out]]
+name = "knee_bore"
+shape = "cylinder"
+center_mm = [495.0, 57.0, 24.0]
+axis = "z"
+radius_mm = 8.7    # 10 really, gets bored out after. same 3 mm voxel circle as the printed thighs
+length_mm = 48.0
+
+# slot: drive pulley r 35 + belt [M], belt corridor down the thigh, knee end open so the shank hub can swing
+[[keep_out]]
+name = "hip_pulley"
+shape = "cylinder"
+center_mm = [45.0, 57.0, 24.0]
+axis = "z"
+radius_mm = 40.0
+length_mm = 24.0
+
+[[keep_out]]
+name = "belt_run"
+shape = "box"
+min_mm = [45.0, 18.0, 12.0]
+max_mm = [450.0, 96.0, 36.0]
+
+[[keep_out]]
+name = "knee_slot"
+shape = "box"
+min_mm = [450.0, 0.0, 12.0]
+max_mm = [552.0, 114.0, 36.0]
+
+# solid rings: flange the bolts sit on, bearing seat on the outer 6 of each cheek (inner 6 is free, forced solid on the third layer hung in the air when printed)
+[[keep_in]]
+name = "flange"
+shape = "cylinder"
+center_mm = [45.0, 57.0, 45.5]
+axis = "z"
+radius_mm = 42.0
+inner_radius_mm = 30.0
+length_mm = 5.0
+
+[[keep_in]]
+name = "knee_seat_low"
+shape = "cylinder"
+center_mm = [495.0, 57.0, 3.0]
+axis = "z"
+radius_mm = 18.0
+inner_radius_mm = 8.72
+length_mm = 6.0
+
+[[keep_in]]
+name = "knee_seat_high"
+shape = "cylinder"
+center_mm = [495.0, 57.0, 45.0]
+axis = "z"
+radius_mm = 18.0
+inner_radius_mm = 8.72
+length_mm = 6.0
+
+[optimize]
+optimizer = "mma"
+objective = "min_compliance"
+volume_fraction = 0.1
+min_thickness_mm = 12.0
+# p ramps 1 -> 3: straight p 3 at this little material is 0.06^3 mush and the solver gives up on iter 1
+penalty_schedule = [1.0, 2.0, 3.0]
+beta_schedule = [1.0, 2.0, 4.0, 8.0, 16.0, 32.0]
+max_iters_per_stage = 40
+normalize_loads = true
+move_limit = 0.2
+tol = 0.01
+reinforce_max_rounds = 0
+
+[export]
+stl_path = "../ACINONYX/out/parts/full_sf2.5_scalm/thigh_check.stl"
+max_volume_drift_pct = 2.0
+upsample = 2
+smooth_iters = 20

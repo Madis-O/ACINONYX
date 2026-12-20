@@ -66,11 +66,11 @@ def look():
     xml = acx.mjcf().replace('offwidth="960" offheight="540"', f'offwidth="{W}" offheight="{H}"', 1)
     xml = xml.replace("<worldbody>", """<asset>
     <texture name="grid" type="2d" builtin="checker" rgb1=".25 .26 .28" rgb2=".12 .13 .15" width="512" height="512"/>
-    <material name="grid" texture="grid" texrepeat="200 200" reflectance=".1"/>
+    <material name="grid" texture="grid" texrepeat="1000 1000" reflectance=".1"/>
   </asset>
   <worldbody>
     <light pos="0 0 6" dir="0 0 -1" directional="true" diffuse=".7 .7 .7"/>""", 1)
-    xml = xml.replace('<geom name="floor" type="plane" size="200 5 0.1"', '<geom name="floor" type="plane" size="200 200 0.1" material="grid"', 1)
+    xml = xml.replace('<geom name="floor" type="plane" size="200 5 0.1"', '<geom name="floor" type="plane" size="1000 1000 0.1" material="grid"', 1)
     xml = parts_xml(xml)
     m = mujoco.MjModel.from_xml_string(xml)
     # hide the sim's stand-in box + capsules where a real part covers them. spring, toe and foot stay

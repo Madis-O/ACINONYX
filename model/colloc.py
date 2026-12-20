@@ -1,5 +1,6 @@
 #colloc.py  Periodic BP2 gait by direct collocation, copy mode + speed mode
 # 4 segments (hind pair down, flight, fore pair down, flight), impact map at touchdown, BP2 eq S1/S2/11. usage: python model/colloc.py <bp2|acx> [v] | <bp2|acx> sweep [start] [step] [stop], add r=12 thigh=0.4 lower=0.35 to override ratio / leg lengths
+import os
 import sys
 from pathlib import Path
 import casadi as ca
@@ -251,6 +252,9 @@ def main():
                 v = best["v"] + step
                 continue
             print(f"{v:.2f} m/s: ok, T {np.sum(r['T']):.3f} s")
+            if os.environ.get("ACX_GAITS"):   # keep every speed, the RL ref picks one per commanded speed
+                (OUT / "gaits").mkdir(exist_ok=True)
+                np.save(OUT / "gaits" / f"{os.environ['ACX_GAITS']}_{v:.2f}.npy", r, allow_pickle=True)
             best, ws, v = r, r, v + step
         if best is None:
             raise SystemExit("not even the start speed solves")

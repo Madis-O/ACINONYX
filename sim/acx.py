@@ -2,6 +2,7 @@
 # Same builder style as Mac's mac.py: ab/ad + hip + knee per leg (BP2 has ab/ad), hip + knee motors on the ab/ad module, short shank, slide spring, toe. hinge axis -y so + swings the foot forward, same sign as model/sagittal.py. drive() = PD through sim/motor.py. python sim/acx.py runs a stand check.
 # run with the Isaac env like Mac: uv run --project ../../IsaacLab --extra importers python sim/acx.py  (from ACINONYX/)
 import math
+import os
 import sys
 import tomllib
 from pathlib import Path
@@ -23,6 +24,7 @@ UPPER = LEG["thigh_m"]
 LOWER = LEG["shank_m"] + LEG["spring_rest_m"] + LEG["toe_m"]   # knee -> foot at spring rest
 EXT = 0.78                 # standing height / full leg, same as Mac. 0.78 * 0.70 = 0.546, right at hip_h 0.55
 KP, KD = SIM["kp"], SIM["kd"]
+AB_RANGE = float(os.environ.get("ACX_AB_RANGE", 0.5))   # rad. real ab/ad stops at +-0.5, bigger is a sim what-if for the get-up test
 
 
 def leg_mass():
@@ -59,7 +61,7 @@ def mjcf(ext=EXT, drop=0.0):
     for n, sx, sy in LEGS:
         legs += f"""
       <body name="{n}_module" pos="{sx * BODY['hip_x_m']} {sy * BODY['hip_y_m']} 0">
-       <joint name="{n}_ab" type="hinge" axis="1 0 0" range="-0.5 0.5" armature="{arm}" damping="0.05"/>
+       <joint name="{n}_ab" type="hinge" axis="1 0 0" range="{-AB_RANGE} {AB_RANGE}" armature="{arm}" damping="0.05"/>
        <geom type="cylinder" fromto="0 0 0 0 {sy * LEG['abad_offset_m']} 0" size="0.06" mass="{module_mass()}" rgba="0.3 0.3 0.35 1"/>
       <body name="{n}_thigh" pos="0 {sy * LEG['abad_offset_m']} 0">
         <joint name="{n}_hip" type="hinge" axis="0 -1 0" range="-1.8 1.8" armature="{arm}" damping="0.05"/>

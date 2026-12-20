@@ -15,7 +15,7 @@ from isaaclab.assets import ArticulationCfg  # noqa: E402
 import isaaclab.sim as sim_utils  # noqa: E402
 from acx_actuator import AcxMotorCfg  # noqa: E402
 
-XML = os.path.join(HERE, "out", "acx_isaac.xml")
+XML = os.path.join(HERE, "out", "acx_isaac.xml" if acx.AB_RANGE == 0.5 else f"acx_isaac_ab{acx.AB_RANGE:g}.xml")   # what-if bodies get their own file, the runs share out/
 
 
 def export(path=XML):

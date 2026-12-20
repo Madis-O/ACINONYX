@@ -125,6 +125,9 @@ def main():
     except OSError:
         font = ImageFont.load_default()
     v_show = 0.0
+    lim = {v: [] for v in speeds}   # per actuator step: torque-capped?, |w|/w_noload, bus V. tells if the motors or the policy set top speed
+    jq, jd = m.jnt_qposadr[m.actuator_trnid[:, 0]], m.jnt_dofadr[m.actuator_trnid[:, 0]]
+    kind = np.array([m.actuator(i).name.split("_")[-1] for i in range(m.nu)])
     mode = os.environ.get("ACX_PLAY", "run")   # run | kick (side kick every 2 s) | getup (dropped in a random pose each segment)
     rng = np.random.default_rng(3)
     hip_h = acx.EXT * (acx.UPPER + acx.LOWER) + acx.CON["foot_r_m"]   # same stand height the Isaac reset uses
@@ -157,6 +160,10 @@ def main():
         tgt = np.zeros(m.nu)
         tgt[aid] = q_des
         v_bus = acx.drive(m, d, tgt, v_bus)
+        if t % SEG > 1.5:
+            want = acx.KP * (tgt - d.qpos[jq]) - acx.KD * d.qvel[jd]
+            w0 = acx._cache[id(m)][2]["w_noload"]
+            lim[v_cmd].append(((np.abs(want) > 5) & (np.abs(d.ctrl) < 0.95 * np.abs(want)), np.abs(d.qvel[jd]) / w0, v_bus))
         mujoco.mj_step(m, d)
         if t % SEG > 1.5:          # skip the speed-up part of each segment
             log[v_cmd].append((d.qvel[0], np.hypot(d.qvel[0], d.qvel[1])))   # straight ahead, and any direction (no heading hold)
@@ -183,6 +190,12 @@ def main():
         if xs:
             print(f"  cmd {v:4.1f} m/s -> actual {np.mean([x for x, _ in xs]):5.2f} m/s along x, {np.mean([h for _, h in xs]):5.2f} m/s ground speed")
     print(f"  {'fell over at %.1f s' % fell if fell is not None else 'stayed up the whole way'}")
+    print("  motor limits per joint type: % of time torque-capped, p99 joint speed as % of no-load speed, lowest bus V")
+    for v, xs in lim.items():
+        if xs:
+            cap = np.array([x[0] for x in xs]); ws = np.array([x[1] for x in xs])
+            row = ", ".join(f"{k} {100 * cap[:, kind == k].mean():3.0f}% / {100 * np.percentile(ws[:, kind == k], 99):3.0f}%" for k in ("ab", "hip", "knee"))
+            print(f"  cmd {v:4.1f}: {row}, bus {min(x[2] for x in xs):5.1f} V")
     bw = sum(m.body_mass) * 9.81
     print(f"  foot forces per foot (body weight {bw:.0f} N). mu used = friction / normal, sim friction {MU:.2f}")
     for v, fs in grip.items():

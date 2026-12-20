@@ -47,6 +47,28 @@ def _ref_table():
 
 REF, PERIOD = _ref_table()
 _jids = {}
+GAIT_SET = os.environ.get("ACX_GAIT_SET")   # e.g. heph_v4_462: the 2D gait ladder from colloc.py, one gait per speed
+
+
+def _ladder():
+    """(K, REF_N, 8) gait tables + their speeds. each one stretched over the same clock phase, so obs never change.
+    the 2D solver keeps every gait inside the motor limits, the policy was overspeeding the knee 36% without a guide above 8 m/s"""
+    if not GAIT_SET:
+        return None, None
+    fs = sorted(trot_ref.SRC.parent.joinpath("gaits").glob(f"{GAIT_SET}_*.npy"))
+    if not fs:
+        raise SystemExit(f"ACX_GAIT_SET={GAIT_SET} but no out/gaits/{GAIT_SET}_*.npy, run colloc.py sweep with ACX_GAITS first")
+    tabs, vs = [], []
+    for f in fs:
+        r = np.load(f, allow_pickle=True).item()
+        per, fn = trot_ref.ref_fn(r)
+        tabs.append(np.stack([fn(x * per) for x in np.linspace(0, 1, REF_N, endpoint=False)]))
+        vs.append(float(r["v"]))
+    print(f"[acx] gait ladder {GAIT_SET}: {len(vs)} gaits, {vs[0]:.1f}..{vs[-1]:.1f} m/s")
+    return torch.tensor(np.stack(tabs), dtype=torch.float32), torch.tensor(vs, dtype=torch.float32)
+
+
+LADDER, LADDER_V = _ladder()
 
 
 def phase(env):
@@ -65,10 +87,17 @@ def trot_imitation(env, std=0.5, fade_v=8.0, command_name="base_velocity"):
     if "ids" not in _jids:
         _jids["ids"] = r.find_joints(acx.JOINTS, preserve_order=True)[0]
         _jids["ref"] = REF.to(env.device)
+        if LADDER is not None:
+            _jids["lad"], _jids["lad_v"] = LADDER.to(env.device), LADDER_V.to(env.device)
     idx = (phase(env) * REF_N).long() % REF_N
-    err = (r.data.joint_pos.torch[:, _jids["ids"]] - _jids["ref"][idx]).square().sum(dim=1)
     v_cmd = env.command_manager.get_command(command_name)[:, 0]
-    return torch.exp(-err / std**2) * (1 - v_cmd / fade_v).clamp(0.0, 1.0)
+    if LADDER is None:
+        ref, fade = _jids["ref"][idx], (1 - v_cmd / fade_v).clamp(0.0, 1.0)
+    else:   # nearest gait on the ladder, no fade: the guide matters most at the top
+        k = (v_cmd[:, None] - _jids["lad_v"][None]).abs().argmin(dim=1)
+        ref, fade = _jids["lad"][k, idx], 1.0
+    err = (r.data.joint_pos.torch[:, _jids["ids"]] - ref).square().sum(dim=1)
+    return torch.exp(-err / std**2) * fade
 
 
 def speed_levels(env, env_ids, term="track_lin_vel_xy_exp", step=0.25, good=0.8):

@@ -115,6 +115,7 @@ def main():
     log, fell = {v: [] for v in speeds}, None
     grip = {v: [] for v in speeds}   # (normal N, sideways+fore-aft N) per foot contact, for the slip question
     feet = {m.geom(f"{n}_foot").id for n, _, _ in acx.LEGS}
+    MU = m.geom_friction[min(feet), 0]   # sim floor/foot friction, the ratio can't go past it
     f6 = np.zeros(6)
     steps = int(SEG * len(speeds) / m.opt.timestep)
     every = int(round(1 / (FPS * m.opt.timestep)))
@@ -152,13 +153,14 @@ def main():
             print(f"  cmd {v:4.1f} m/s -> actual {np.mean([x for x, _ in xs]):5.2f} m/s along x, {np.mean([h for _, h in xs]):5.2f} m/s ground speed")
     print(f"  {'fell over at %.1f s' % fell if fell is not None else 'stayed up the whole way'}")
     bw = sum(m.body_mass) * 9.81
-    print(f"  foot forces per foot (body weight {bw:.0f} N). mu needed = friction / normal, p99 so one landing spike doesn't set it")
+    print(f"  foot forces per foot (body weight {bw:.0f} N). mu used = friction / normal, sim friction {MU:.2f}")
     for v, fs in grip.items():
         f = np.array(fs) if fs else np.zeros((0, 2))
         f = f[f[:, 0] > 50.0] if len(f) else f   # ignore feet just touching down
         if len(f):
             print(f"  cmd {v:4.1f}: peak normal {f[:, 0].max():6.0f} N ({f[:, 0].max() / bw:4.1f}x bw), peak friction {f[:, 1].max():5.0f} N, "
-                  f"mu needed p99 {np.percentile(f[:, 1] / f[:, 0], 99):4.2f}, max {(f[:, 1] / f[:, 0]).max():4.2f}")
+                  f"mu used median {np.median(f[:, 1] / f[:, 0]):4.2f}, p90 {np.percentile(f[:, 1] / f[:, 0], 90):4.2f}, "
+                  f"at the limit (sliding) {100 * np.mean(f[:, 1] / f[:, 0] > 0.97 * MU):3.0f}% of stance")
 
 
 if __name__ == "__main__":

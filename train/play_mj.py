@@ -8,6 +8,7 @@ import sys
 import numpy as np
 import torch
 import mujoco
+from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "sim"))
@@ -119,6 +120,11 @@ def main():
     f6 = np.zeros(6)
     steps = int(SEG * len(speeds) / m.opt.timestep)
     every = int(round(1 / (FPS * m.opt.timestep)))
+    try:
+        font = ImageFont.truetype("consola.ttf", 26)
+    except OSError:
+        font = ImageFont.load_default()
+    v_show = 0.0
     for i in range(steps):
         t = i * m.opt.timestep
         v_cmd = speeds[min(int(t // SEG), len(speeds) - 1)]
@@ -143,7 +149,11 @@ def main():
             fell = t
         if i % every == 0:
             ren.update_scene(d, cam)
-            enc.stdin.write(ren.render().tobytes())
+            v_show += 0.15 * (np.hypot(d.qvel[0], d.qvel[1]) - v_show)   # smoothed ground speed, raw flickers per stride
+            img = Image.fromarray(ren.render())
+            ImageDraw.Draw(img).text((24, 20), f"{v_show:5.2f} m/s\n{v_show * 3.6:5.1f} km/h\n{v_show * 2.23694:5.1f} mph",
+                                     font=font, fill=(235, 235, 235), stroke_width=2, stroke_fill=(0, 0, 0))
+            enc.stdin.write(img.tobytes())
     enc.stdin.close()
     if enc.wait() != 0:
         raise SystemExit("ffmpeg died, no video")

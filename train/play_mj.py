@@ -39,11 +39,11 @@ def look():
     xml = acx.mjcf().replace('offwidth="960" offheight="540"', f'offwidth="{W}" offheight="{H}"', 1)
     xml = xml.replace("<worldbody>", """<asset>
     <texture name="grid" type="2d" builtin="checker" rgb1=".25 .26 .28" rgb2=".12 .13 .15" width="512" height="512"/>
-    <material name="grid" texture="grid" texrepeat="200 5" reflectance=".1"/>
+    <material name="grid" texture="grid" texrepeat="200 200" reflectance=".1"/>
   </asset>
   <worldbody>
     <light pos="0 0 6" dir="0 0 -1" directional="true" diffuse=".7 .7 .7"/>""", 1)
-    xml = xml.replace('<geom name="floor" type="plane"', '<geom name="floor" type="plane" material="grid"', 1)
+    xml = xml.replace('<geom name="floor" type="plane" size="200 5 0.1"', '<geom name="floor" type="plane" size="200 200 0.1" material="grid"', 1)
     m = mujoco.MjModel.from_xml_string(xml)
     d = mujoco.MjData(m)
     hip, knee = acx.stand_angles()
@@ -98,7 +98,7 @@ def main():
         v_bus = acx.drive(m, d, tgt, v_bus)
         mujoco.mj_step(m, d)
         if t % SEG > 1.5:          # skip the speed-up part of each segment
-            log[v_cmd].append(d.qvel[0])
+            log[v_cmd].append((d.qvel[0], np.hypot(d.qvel[0], d.qvel[1])))   # straight ahead, and any direction (no heading hold)
         if fell is None and g[2] > -0.7:
             fell = t
         if i % every == 0:
@@ -110,7 +110,7 @@ def main():
     print(f"{os.path.basename(ck)} in plain MuJoCo, {len(speeds) * SEG:.0f} s -> {out}")
     for v, xs in log.items():
         if xs:
-            print(f"  cmd {v:4.1f} m/s -> actual {np.mean(xs):5.2f} m/s")
+            print(f"  cmd {v:4.1f} m/s -> actual {np.mean([x for x, _ in xs]):5.2f} m/s along x, {np.mean([h for _, h in xs]):5.2f} m/s ground speed")
     print(f"  {'fell over at %.1f s' % fell if fell is not None else 'stayed up the whole way'}")
 
 

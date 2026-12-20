@@ -34,8 +34,35 @@ def policy(path):
     return lambda o: net(torch.as_tensor(o, dtype=torch.float32)).detach().numpy()
 
 
+VIS = os.path.join(HERE, "out", "vis")
+METAL, RED, DARK = ".55 .57 .6 1", ".8 .3 .3 1", ".12 .12 .14 1"   # red shank like the red spring on the old capsule model
+
+
+def parts_xml(xml):
+    """bolt the heph_v4 meshes from vis_parts.py onto the bodies, see-only (group 1, no contact, no mass)"""
+    if not os.path.exists(os.path.join(VIS, "frame.stl")):
+        raise SystemExit(f"no meshes in {VIS}, run vis_parts.py first")
+    vis = 'group="1" contype="0" conaffinity="0" density="0"'
+    names = ["frame"] + [f"abad_{n}" for n, _, _ in acx.LEGS] + [f"{k}_{s}" for k in ("thigh", "shank") for s in "LR"]
+    assets = "".join(f'\n    <mesh name="{k}" file="{os.path.join(VIS, k + ".stl")}"/>' for k in names)
+    xml = xml.replace("<asset>", "<asset>" + assets, 1)
+    body = f'\n      <geom type="mesh" mesh="frame" rgba="{METAL}" {vis}/>'
+    for n, sx, sy in acx.LEGS:   # ab/ad actuators sit in the frame, output face at the end face
+        body += f'\n      <geom type="cylinder" pos="{sx * 0.3615} {sy * acx.BODY["hip_y_m"]} 0" euler="0 1.5708 0" size="0.046 0.0375" rgba="{DARK}" {vis}/>'
+    xml = xml.replace('<freejoint name="root"/>', '<freejoint name="root"/>' + body, 1)
+    for n, sx, sy in acx.LEGS:
+        side = "L" if sy > 0 else "R"
+        mod = f'<geom type="mesh" mesh="abad_{n}" rgba="{METAL}" {vis}/>'
+        for y in (0.0795, 0.1545):   # knee + hip actuator stacked on the hip axis
+            mod += f'<geom type="cylinder" pos="0 {sy * y} 0" euler="1.5708 0 0" size="0.046 0.0375" rgba="{DARK}" {vis}/>'
+        xml = xml.replace(f'<joint name="{n}_ab"', mod + f'\n       <joint name="{n}_ab"', 1)
+        xml = xml.replace(f'<joint name="{n}_hip"', f'<geom type="mesh" mesh="thigh_{side}" rgba="{METAL}" {vis}/>\n        <joint name="{n}_hip"', 1)
+        xml = xml.replace(f'<joint name="{n}_knee"', f'<geom type="mesh" mesh="shank_{side}" rgba="{RED}" {vis}/>\n          <joint name="{n}_knee"', 1)
+    return xml
+
+
 def look():
-    """acx.load() but with a checker floor + more light, so you can see it move. video only, the sim model stays as is"""
+    """acx.load() but with a checker floor, more light and the real parts on, so you can see it move. video only, the sim model stays as is"""
     xml = acx.mjcf().replace('offwidth="960" offheight="540"', f'offwidth="{W}" offheight="{H}"', 1)
     xml = xml.replace("<worldbody>", """<asset>
     <texture name="grid" type="2d" builtin="checker" rgb1=".25 .26 .28" rgb2=".12 .13 .15" width="512" height="512"/>
@@ -44,7 +71,13 @@ def look():
   <worldbody>
     <light pos="0 0 6" dir="0 0 -1" directional="true" diffuse=".7 .7 .7"/>""", 1)
     xml = xml.replace('<geom name="floor" type="plane" size="200 5 0.1"', '<geom name="floor" type="plane" size="200 200 0.1" material="grid"', 1)
+    xml = parts_xml(xml)
     m = mujoco.MjModel.from_xml_string(xml)
+    # hide the sim's stand-in box + capsules where a real part covers them. spring, toe and foot stay
+    for g in range(m.ngeom):
+        b = mujoco.mj_id2name(m, mujoco.mjtObj.mjOBJ_BODY, m.geom_bodyid[g])
+        if m.geom_group[g] == 0 and (b == "body" or b.endswith(("_module", "_thigh", "_shank"))):
+            m.geom_rgba[g, 3] = 0.0
     d = mujoco.MjData(m)
     hip, knee = acx.stand_angles()
     for n, _, _ in acx.LEGS:
@@ -52,7 +85,6 @@ def look():
         d.qpos[m.joint(f"{n}_knee").qposadr] = knee
     mujoco.mj_forward(m, d)
     return m, d
-
 
 def main():
     if not FFMPEG:

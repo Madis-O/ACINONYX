@@ -26,6 +26,15 @@ def derive(a, ratio=None):
     return a
 
 
+
+def knee(a):
+    """knee rides a belt after the gearbox: more torque, less speed, more reflected rotor"""
+    k, kb = dict(a), a.get("knee_belt", 1.0)
+    k["ratio"] = a["ratio"] * kb
+    k["tau_peak"] = a["tau_peak"] * kb * a.get("knee_belt_eff", 1.0)
+    k["w_noload"] = a["w_noload"] / kb
+    return k
+
 def w0(a, v_bus):
     # no-load speed scales with bus voltage [M]
     if not a["v_min"] <= v_bus <= a["v_max"] * 1.05:

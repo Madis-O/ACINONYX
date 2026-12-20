@@ -15,6 +15,7 @@ import motor  # noqa: E402
 C = tomllib.loads((HERE.parent / "acinonyx.toml").read_text())
 BODY, LEG, BUS, CON, SIM = C["body"], C["leg"], C["bus"], C["contact"], C["sim"]
 ACT = motor.derive(C["actuator"])
+KNEE = motor.knee(ACT)   # belt after the gearbox, 12 x 1.42
 LEGS = [("FL", 1, 1), ("FR", 1, -1), ("RL", -1, 1), ("RR", -1, -1)]   # name, x sign, y sign
 JOINTS = [f"{n}_{j}" for n, _, _ in LEGS for j in ("hip", "knee")]   # the sagittal ones, trot ref drives these
 ABAD = [f"{n}_ab" for n, _, _ in LEGS]
@@ -30,7 +31,7 @@ def leg_mass():
 
 def module_mass():
     """hip + knee actuator ride on the ab/ad link, right at the hip (knee by belt), not on the thigh"""
-    return 2 * ACT["mass_kg"]
+    return 2 * ACT["mass_kg"] + C["budget"]["abad_link_kg"]
 
 
 def torso_mass():
@@ -51,6 +52,7 @@ def stand_angles(ext=EXT):
 
 def mjcf(ext=EXT, drop=0.0):
     arm = motor.armature(ACT)   # fails loud if the rotor inertia isn't in the toml
+    arm_k = motor.armature(KNEE)
     z0 = ext * (UPPER + LOWER) + CON["foot_r_m"] + drop
     sl_lo, sl_hi = -0.05, 0.10   # same slide window as colloc, the spring sets where it sits
     legs, acts, excl = "", "", ""
@@ -63,7 +65,7 @@ def mjcf(ext=EXT, drop=0.0):
         <joint name="{n}_hip" type="hinge" axis="0 -1 0" range="-1.8 1.8" armature="{arm}" damping="0.05"/>
         <geom type="capsule" fromto="0 0 0 0 0 {-UPPER}" size="0.03" mass="{LEG['thigh_mass_kg']}"/>
         <body name="{n}_shank" pos="0 0 {-UPPER}">
-          <joint name="{n}_knee" type="hinge" axis="0 -1 0" range="-2.6 -0.05" armature="{arm}" damping="0.05"/>
+          <joint name="{n}_knee" type="hinge" axis="0 -1 0" range="-2.6 -0.05" armature="{arm_k}" damping="0.05"/>
           <geom type="capsule" fromto="0 0 0 0 0 {-LEG['shank_m']}" size="0.015" mass="{LEG['shank_mass_kg']}"/>
           <body name="{n}_toe" pos="0 0 {-(LEG['shank_m'] + LEG['spring_rest_m'])}">
             <joint name="{n}_spring" type="slide" axis="0 0 1" range="{sl_lo} {sl_hi}" stiffness="{LEG['spring_k_nm']}" damping="{LEG['spring_c_nsm']}"/>
@@ -123,10 +125,12 @@ def drive(m, d, q_des, v_bus):
     """PD on every joint, then motor.step: back-EMF clip at the live bus voltage, pack sag, regen clamp. returns new v_bus"""
     if id(m) not in _cache:
         jid = m.actuator_trnid[:, 0]
-        _cache[id(m)] = (m.jnt_qposadr[jid], m.jnt_dofadr[jid])
-    qa, da = _cache[id(m)]
+        kn = np.array([m.actuator(i).name.endswith("_knee") for i in range(m.nu)])
+        a = dict(ACT, tau_peak=np.where(kn, KNEE["tau_peak"], ACT["tau_peak"]), w_noload=np.where(kn, KNEE["w_noload"], ACT["w_noload"]))
+        _cache[id(m)] = (m.jnt_qposadr[jid], m.jnt_dofadr[jid], a)
+    qa, da, a = _cache[id(m)]
     q, w = d.qpos[qa], d.qvel[da]
-    tau, v_bus, _ = motor.step(KP * (np.asarray(q_des) - q) - KD * w, w, ACT, BUS, v_bus)
+    tau, v_bus, _ = motor.step(KP * (np.asarray(q_des) - q) - KD * w, w, a, BUS, v_bus)
     d.ctrl[:] = tau
     return v_bus
 

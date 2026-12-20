@@ -43,7 +43,7 @@ torque_curve = "flat"      # BP2 copy: flat limit like their Fig S2. "trapezoid"
 tau_flat = 110.0           # [M] read off Fig S2 H/I grey dashed lines
 
 [body]
-mass_kg     = 32.84        # budget.py: actuators 1.52 from a parts list, 20S2P LiPo, Scalmalloy cage 5.54. was 32.00 at 1.45 a piece
+mass_kg     = 35.77        # budget.py with the heph_v4 printed parts (frame 4.28, ab/ad links, thighs 1.30). was 32.84 on guesses
 length_m    = 0.80
 width_m     = 0.24         # torso box, from model/budget.py packaging: 2 ab/ad actuators side by side
 torso_inertia_kgm2 = 0.10  # BP2 Table S3 I0, placeholder until the real body exists
@@ -55,13 +55,13 @@ hip_y_m     = 0.06         # [M] ab/ad axis sideways, budget.py packaging
 thigh_m     = 0.45         # 2D leg sweep 2026-12-19 at r12 full weight: 0.45/0.30 17.25 m/s, 0.50/0.25 17.75 (inside solver noise, +1.3 kg). 0.35/0.35 15.25
 shank_m     = 0.085        # lower leg 0.30 total = shank + spring rest + toe, short like a cheetah's
 toe_m       = 0.045
-thigh_mass_kg = 0.848      # stiff_sf2.5_al7075 thigh_3mm, Hephaestus. family runs 2026-12-19: stiff al 16.7 m/s, light ti 15.1, std ti 14.8 (2D, 2 passes)
-shank_mass_kg = 0.195      # stiff_sf2.5_al7075 shank_3mm. parts/<family>/props.toml has the rest
+thigh_mass_kg = 1.299      # heph_v4 thigh vf16, printed Scalmalloy, SF 1.16. I about the hip 0.090, a 0.45 m rod of 1.3 kg is 0.088 so the capsule is close enough. was 0.848 (stiff al thigh_3mm)
+shank_mass_kg = 0.188      # heph_v3 shank, printed Scalmalloy, SF 1.08. parts/heph_v4/props.toml has the rest
 toe_mass_kg   = 0.25       # [R] own math: spring 24 J/leg at 14.2 m/s -> ~0.11 kg steel coil, + carbon slide, bushings, Ti end, foot ~0.12. BP2 Table S3 0.5 per pair = 0.25
 spring_rest_m = 0.17       # [M] spring section rest length, BP2 Fig S2A scaled. leg = thigh + shank + this + toe = 0.75
 spring_k_nm   = 6000.0     # BP2 parallel spring, scale with leg length
 spring_c_nsm  = 10.0
-abad_offset_m = 0.135      # [M] ab/ad axis -> thigh plane: knee + hip actuator stacked + hub. budget.py
+abad_offset_m = 0.165      # ab/ad axis -> thigh plane: knee + hip actuator stacked + hub, budget.py packaging. was 0.135
 knee_drive    = "belt from a hip-mounted motor"   # [R] keep leg inertia low (MIT Cheetah, BP2 mass optimisation). hip + knee motor ride on the ab/ad link
 
 [actuator]                 # same unit on all 12 joints
@@ -138,7 +138,8 @@ module_m        = [0.075, 0.038, 0.032]  # [M] 5S 1300 box, 6S R-Line is 75x38x3
 pack_extra_kg   = 0.30     # [M] series/parallel harness, case, fuse. no BMS in hobby packs, balance on the charger
 electronics_kg  = 1.00     # [M] compute, IMU, CAN, power board. drivers count in actuator mass_kg
 wiring_kg       = 0.80     # [M] 100 V harness to 12 joints
-frame_kg        = 5.54     # stiff cage frame.stl (2.07e6 mm3) printed in Scalmalloy 2.67 g/cc [V]. was 7075 5.83. SF 4.4 -> ~4.3 (490 vs 503 MPa)
+frame_kg        = 4.28     # heph_v3 one-piece frame, printed Scalmalloy, SF 1.54. lid + battery come out the top. was the 5.54 cage
+abad_link_kg    = 0.604    # heph_v3 ab/ad link, printed Scalmalloy, SF 1.23. x4, carries the hip + knee actuator
 belt_kg         = 0.10     # [M] knee belt + pulleys per leg
 act_od_m        = 0.095    # [M] 92 mm housing over the 85 OD motor + flange
 act_len_m       = 0.075    # [M] axial: motor 42.7 [V] + 12:1 stage ~15 + bearings and caps ~15

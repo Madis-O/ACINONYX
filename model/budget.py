@@ -17,7 +17,7 @@ def body_parts(c):
     return {f"actuators {a['n_joints']}x": a["n_joints"] * a["mass_kg"],
             f"battery {b['cells_series']}S{b['cells_parallel']}P": cells * b["cell_mass_kg"] + b["pack_extra_kg"],
             "electronics": b["electronics_kg"], "wiring": b["wiring_kg"], "frame": b["frame_kg"],
-            "belts 4x": 4 * b["belt_kg"]}
+            "belts 4x": 4 * b["belt_kg"], "ab/ad links 4x": 4 * b["abad_link_kg"]}
 
 
 def main():

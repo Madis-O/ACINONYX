@@ -75,11 +75,19 @@ def robot_cfg(min_delay=0, max_delay=0):
         soft_joint_pos_limit_factor=0.95,
         actuators={
             "legs": AcxMotorCfg(
-                joint_names_expr=[".*_ab", ".*_hip", ".*_knee"],
+                joint_names_expr=[".*_ab", ".*_hip"],
                 stiffness=acx.KP, damping=acx.KD,
                 actuator_effort_limit=acx.ACT["tau_peak"],
-                actuator_velocity_limit=motor.w0(acx.ACT, acx.BUS["v_oc"]),   # 26.1 rad/s at 60 V, no pack sag in here yet
+                actuator_velocity_limit=motor.w0(acx.ACT, acx.BUS["v_oc"]),   # full pack, no sag in here yet
                 armature=motor.armature(acx.ACT),
+                min_delay=min_delay, max_delay=max_delay,
+            ),
+            "knees": AcxMotorCfg(   # same motor behind the 1.42 belt: more torque, less speed
+                joint_names_expr=[".*_knee"],
+                stiffness=acx.KP, damping=acx.KD,
+                actuator_effort_limit=acx.KNEE["tau_peak"],
+                actuator_velocity_limit=motor.w0(acx.KNEE, acx.BUS["v_oc"]),
+                armature=motor.armature(acx.KNEE),
                 min_delay=min_delay, max_delay=max_delay,
             ),
             "springs": ImplicitActuatorCfg(   # passive: target stays 0, so this IS the shank spring

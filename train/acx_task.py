@@ -28,7 +28,7 @@ SUBSTEPS = S["substeps"]
 SIM_DT = S["physics_dt"] * SUBSTEPS          # 2 ms actuator step like Mac
 DECIMATION = round(1.0 / (S["policy_hz"] * SIM_DT))   # 50 Hz policy
 LATENCY = 0.020
-V_START, V_MAX = 2.0, 12.0                   # 2D model solved to 11+ m/s, let the curriculum find where 3D stops
+V_START, V_MAX = 2.0, 18.0                   # 2D says 17.56 at 35.77 kg (v4 parts), let the curriculum find where 3D stops
 REF_N = 200                                  # trot table samples per stride
 
 

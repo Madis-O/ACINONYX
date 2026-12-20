@@ -113,6 +113,9 @@ def main():
 
     last, q_des, v_bus = np.zeros(12), q0a.copy(), acx.BUS["v_oc"]
     log, fell = {v: [] for v in speeds}, None
+    grip = {v: [] for v in speeds}   # (normal N, sideways+fore-aft N) per foot contact, for the slip question
+    feet = {m.geom(f"{n}_foot").id for n, _, _ in acx.LEGS}
+    f6 = np.zeros(6)
     steps = int(SEG * len(speeds) / m.opt.timestep)
     every = int(round(1 / (FPS * m.opt.timestep)))
     for i in range(steps):
@@ -131,6 +134,10 @@ def main():
         mujoco.mj_step(m, d)
         if t % SEG > 1.5:          # skip the speed-up part of each segment
             log[v_cmd].append((d.qvel[0], np.hypot(d.qvel[0], d.qvel[1])))   # straight ahead, and any direction (no heading hold)
+            for c in range(d.ncon):
+                if d.contact[c].geom1 in feet or d.contact[c].geom2 in feet:
+                    mujoco.mj_contactForce(m, d, c, f6)   # contact frame: normal, then the 2 friction directions
+                    grip[v_cmd].append((f6[0], np.hypot(f6[1], f6[2])))
         if fell is None and g[2] > -0.7:
             fell = t
         if i % every == 0:
@@ -144,6 +151,14 @@ def main():
         if xs:
             print(f"  cmd {v:4.1f} m/s -> actual {np.mean([x for x, _ in xs]):5.2f} m/s along x, {np.mean([h for _, h in xs]):5.2f} m/s ground speed")
     print(f"  {'fell over at %.1f s' % fell if fell is not None else 'stayed up the whole way'}")
+    bw = sum(m.body_mass) * 9.81
+    print(f"  foot forces per foot (body weight {bw:.0f} N). mu needed = friction / normal, p99 so one landing spike doesn't set it")
+    for v, fs in grip.items():
+        f = np.array(fs) if fs else np.zeros((0, 2))
+        f = f[f[:, 0] > 50.0] if len(f) else f   # ignore feet just touching down
+        if len(f):
+            print(f"  cmd {v:4.1f}: peak normal {f[:, 0].max():6.0f} N ({f[:, 0].max() / bw:4.1f}x bw), peak friction {f[:, 1].max():5.0f} N, "
+                  f"mu needed p99 {np.percentile(f[:, 1] / f[:, 0], 99):4.2f}, max {(f[:, 1] / f[:, 0]).max():4.2f}")
 
 
 if __name__ == "__main__":

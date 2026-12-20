@@ -69,16 +69,20 @@ def trot_imitation(env, std=0.5, fade_v=8.0, command_name="base_velocity"):
 
 
 def speed_levels(env, env_ids, term="track_lin_vel_xy_exp", step=0.25, good=0.8):
-    """same ratchet as Mac: push the top commanded speed up once tracking is decent, judged once per episode length"""
+    """push the top commanded speed up once tracking is decent. every finished episode counts, judged once per episode length.
+    Mac's modulo gate (judge only on step % episode length == 0) never fired in 400 iterations here, stuck at 2 m/s"""
     rng = env.command_manager.get_term("base_velocity").cfg.ranges
     if not isinstance(env_ids, slice) and len(env_ids) == 0:
         return rng.lin_vel_x[1]
-    if env.common_step_counter % int(env.max_episode_length) != 0:
+    st = env.__dict__.setdefault("_acx_speed", [0.0, 0, 0])   # tracking sum, episodes, step of the last judgement
+    done = env.reward_manager._episode_sums[term][env_ids] / env.max_episode_length_s
+    st[0] += float(done.sum())
+    st[1] += done.numel()
+    if env.common_step_counter - st[2] < env.max_episode_length:
         return rng.lin_vel_x[1]
-    w = env.reward_manager.get_term_cfg(term).weight
-    done = env.reward_manager._episode_sums[term][env_ids].mean() / env.max_episode_length_s
-    if done > good * w:
+    if st[0] / st[1] > good * env.reward_manager.get_term_cfg(term).weight:
         rng.lin_vel_x = (rng.lin_vel_x[0], min(rng.lin_vel_x[1] + step, V_MAX))
+    st[:] = [0.0, 0, env.common_step_counter]
     return rng.lin_vel_x[1]
 
 

@@ -48,7 +48,7 @@ length_m    = 0.80
 width_m     = 0.24         # torso box, from model/budget.py packaging: 2 ab/ad actuators side by side
 torso_inertia_kgm2 = 0.10  # BP2 Table S3 I0, placeholder until the real body exists
 height_m    = 0.12         # [M] torso box height for the sim, placeholder
-hip_x_m     = 0.35         # hip offset from body centre, BP2 L0
+hip_x_m     = 0.462        # hip axis from body centre on the heph_v4 robot: 400 half frame + 62 ab/ad link. was BP2 L0 0.35
 hip_y_m     = 0.06         # [M] ab/ad axis sideways, budget.py packaging
 
 [leg]

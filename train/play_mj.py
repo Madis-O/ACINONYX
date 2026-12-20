@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "sim"))
 import acx  # noqa: E402
 import trot_ref  # noqa: E402
 
-SEG = 4.0                          # s per speed segment
+SEG = float(os.environ.get("ACX_SEG", 4.0))   # s per speed segment, get-up wants 6
 DECIM = 20                         # 1 ms physics, 50 Hz policy, same as Isaac
 FPS, W, H = 30, 1920, 1080   # 1080p, mjcf offscreen buffer gets bumped to match in look()
 JOINTS = [f"{n}_{j}" for n, _, _ in acx.LEGS for j in ("ab", "hip", "knee", "spring")]   # Isaac's 16, from the train log
@@ -125,9 +125,28 @@ def main():
     except OSError:
         font = ImageFont.load_default()
     v_show = 0.0
+    mode = os.environ.get("ACX_PLAY", "run")   # run | kick (side kick every 2 s) | getup (dropped in a random pose each segment)
+    rng = np.random.default_rng(3)
+    hip_h = acx.EXT * (acx.UPPER + acx.LOWER) + acx.CON["foot_r_m"]   # same stand height the Isaac reset uses
+    root_q = m.jnt_qposadr[m.joint("root").id]
+    note, note_until = "", -1.0
     for i in range(steps):
         t = i * m.opt.timestep
         v_cmd = speeds[min(int(t // SEG), len(speeds) - 1)]
+        if mode == "kick" and i > 0 and i % int(2.0 / m.opt.timestep) == 0 and t % SEG > 1.0:
+            side = rng.choice([-1.0, 1.0])
+            d.qvel[1] += side * 1.5          # same size as the hardest training kick
+            d.qvel[5] += rng.uniform(-1.0, 1.0)
+            note, note_until = f"KICK {'left' if side > 0 else 'right'} 1.5 m/s", t + 0.6
+        if mode == "getup" and i % int(SEG / m.opt.timestep) == 0:
+            u = rng.random(3)                 # uniform random rotation, same as the training reset
+            d.qpos[root_q:root_q + 3] = [d.qpos[root_q], d.qpos[root_q + 1], hip_h + rng.uniform(0.3, 0.6)]
+            d.qpos[root_q + 3:root_q + 7] = [np.sqrt(u[0]) * np.cos(2 * np.pi * u[2]), np.sqrt(1 - u[0]) * np.sin(2 * np.pi * u[1]),
+                                             np.sqrt(1 - u[0]) * np.cos(2 * np.pi * u[1]), np.sqrt(u[0]) * np.sin(2 * np.pi * u[2])]
+            d.qpos[qa] = q0 + np.where(np.isin(JOINTS, ACTED), rng.uniform(-1.0, 1.0, len(JOINTS)), 0.0)
+            d.qvel[:] = 0.0
+            last[:] = 0.0
+            note, note_until = "DROPPED", t + 0.8
         R = d.xmat[body].reshape(3, 3)
         g = R.T @ [0, 0, -1.0]
         if i % DECIM == 0:
@@ -145,7 +164,7 @@ def main():
                 if d.contact[c].geom1 in feet or d.contact[c].geom2 in feet:
                     mujoco.mj_contactForce(m, d, c, f6)   # contact frame: normal, then the 2 friction directions
                     grip[v_cmd].append((f6[0], np.hypot(f6[1], f6[2])))
-        if fell is None and g[2] > -0.7:
+        if fell is None and g[2] > -0.7 and mode != "getup":
             fell = t
         if i % every == 0:
             ren.update_scene(d, cam)
@@ -153,6 +172,8 @@ def main():
             img = Image.fromarray(ren.render())
             ImageDraw.Draw(img).text((32, 26), f"{v_show:5.2f} m/s\n{v_show * 3.6:5.1f} km/h\n{v_show * 2.23694:5.1f} mph",
                                      font=font, fill=(235, 235, 235), stroke_width=3, stroke_fill=(0, 0, 0))
+            if t < note_until:
+                ImageDraw.Draw(img).text((32, 190), note, font=font, fill=(240, 90, 80), stroke_width=3, stroke_fill=(0, 0, 0))
             enc.stdin.write(img.tobytes())
     enc.stdin.close()
     if enc.wait() != 0:
